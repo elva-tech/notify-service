@@ -90,9 +90,32 @@ const failureAlertEmail = process.env.NOTIFY_FAILURE_ALERT_EMAIL?.trim()
   || 'arunpn866@gmail.com';
 
 const dailyReportEnabled = parseBoolFlag(process.env.NOTIFY_DAILY_REPORT_ENABLED, true);
+const dailyReportEmail = process.env.NOTIFY_DAILY_REPORT_EMAIL?.trim() || null;
 const reportTimezone = process.env.NOTIFY_REPORT_TIMEZONE?.trim() || 'Asia/Kolkata';
 const reportHour = parseInt(process.env.NOTIFY_DAILY_REPORT_HOUR || '8', 10);
 const reportMinute = parseInt(process.env.NOTIFY_DAILY_REPORT_MINUTE || '0', 10);
+
+function parseInrEnvToPaise(raw, fallbackPaise) {
+  const { parseInrToPaise } = require('../utils/moneyPaise');
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return fallbackPaise;
+  }
+  const paise = parseInrToPaise(String(raw).trim());
+  if (paise === null) {
+    return fallbackPaise;
+  }
+  return paise;
+}
+
+function parseAlertEmails(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return [];
+  }
+  return raw.split(',').map((e) => e.trim()).filter(Boolean);
+}
+
+const walletCheckIntervalMinutes = parseInt(process.env.FAST2SMS_WALLET_CHECK_INTERVAL || '60', 10);
+const walletRequestTimeoutMs = parseInt(process.env.FAST2SMS_WALLET_REQUEST_TIMEOUT_MS || '15000', 10);
 
 module.exports = {
   port,
@@ -115,6 +138,16 @@ module.exports = {
     apiKey: process.env.FAST2SMS_API_KEY,
     entityId: process.env.FAST2SMS_ENTITY_ID || null,
     defaultSenderId: process.env.FAST2SMS_DEFAULT_SENDER_ID || null,
+  },
+  fast2smsWallet: {
+    enabled: parseBoolFlag(process.env.FAST2SMS_WALLET_MONITOR_ENABLED, true),
+    costPerSmsPaise: parseInrEnvToPaise(process.env.FAST2SMS_SMS_COST, 25),
+    warningThresholdPaise: parseInrEnvToPaise(process.env.FAST2SMS_WALLET_WARNING_THRESHOLD, 2500),
+    criticalThresholdPaise: parseInrEnvToPaise(process.env.FAST2SMS_WALLET_CRITICAL_THRESHOLD, 1000),
+    checkIntervalMinutes: Number.isNaN(walletCheckIntervalMinutes) ? 60 : walletCheckIntervalMinutes,
+    requestTimeoutMs: Number.isNaN(walletRequestTimeoutMs) ? 15000 : walletRequestTimeoutMs,
+    alertEmails: parseAlertEmails(process.env.FAST2SMS_WALLET_ALERT_EMAILS),
+    recoveryEmailEnabled: parseBoolFlag(process.env.FAST2SMS_WALLET_RECOVERY_EMAIL_ENABLED, true),
   },
   sendgrid: {
     apiKey: sendgridApiKey || null,
@@ -161,6 +194,7 @@ module.exports = {
   },
   dailyReport: {
     enabled: dailyReportEnabled,
+    email: dailyReportEmail,
     timezone: reportTimezone,
     hour: Number.isNaN(reportHour) ? 8 : Math.min(23, Math.max(0, reportHour)),
     minute: Number.isNaN(reportMinute) ? 0 : Math.min(59, Math.max(0, reportMinute)),

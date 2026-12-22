@@ -168,6 +168,19 @@ async function ensureIndexes() {
     { unique: true, name: 'usage_unique' },
   );
 
+  await ensure(COLLECTIONS.WALLET_MONITORING, { provider: 1 }, { unique: true, name: 'provider_unique' });
+  await ensure(
+    COLLECTIONS.SMS_BILLING_DEDUCTIONS,
+    { billingReferenceId: 1 },
+    { unique: true, name: 'billingReferenceId_unique' },
+  );
+  await ensure(COLLECTIONS.SMS_BILLING_DEDUCTIONS, { createdAt: -1 }, { name: 'createdAt_desc' });
+  await ensure(
+    COLLECTIONS.WALLET_NOTIFICATION_CLAIMS,
+    { notificationKey: 1 },
+    { unique: true, name: 'notificationKey_unique' },
+  );
+
   logSystem('mongodb_indexes_ensured', 'completed', {}, { indexCount: created.length });
 
   return { created, skipped: false };

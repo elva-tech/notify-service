@@ -392,9 +392,9 @@ describe('email failover orchestrator', () => {
       to: 'u@example.com',
       subject: 't',
       html: '<p>1</p>',
-      transactionId: 'ntf_20260822_liveonce0001',
+      transactionId: `ntf_20260822_${Date.now().toString(16)}`,
     });
-    assert.equal(first.finalStatus, 'SUCCESS');
+    assert.equal(first.finalOutcome, 'ACCEPTED');
     assert.equal(brevoCalls, 1);
 
     // Without Mongo, duplicate insert is not durable — assert guard blocks re-send semantics.

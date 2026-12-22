@@ -442,6 +442,18 @@ function summarizeEmailTransactionsInMemory(transactions) {
   };
 }
 
+const deductionRepo = require('../../repositories/smsBillingDeduction.repository');
+
+/**
+ * Fast2SMS internal billing aggregates for the report window.
+ * @param {{ startMs: number, endMs: number }} bounds
+ */
+async function buildSmsWalletMetrics(bounds) {
+  const billableSmsCount = await deductionRepo.countBillableInWindow(bounds);
+  const estimatedSpendPaise = await deductionRepo.sumCostInWindow(bounds);
+  return { billableSmsCount, estimatedSpendPaise };
+}
+
 module.exports = {
   OPS_BRAND,
   OPS_TEMPLATE_KEYS,
@@ -450,5 +462,6 @@ module.exports = {
   aggregateEmailMetrics,
   aggregateSmsMetrics,
   summarizeEmailTransactionsInMemory,
+  buildSmsWalletMetrics,
   pct,
 };

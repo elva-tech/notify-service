@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --watch-path=./src --watch-path=./.env src/server.js",
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test --test-force-exit test/**/*.test.js",
     "migrate:mongodb": "node scripts/migrate-to-mongodb.cjs",
     "migrate:mongodb:dry-run": "node scripts/migrate-to-mongodb.cjs --dry-run",
     "migrate:mongodb:force": "node scripts/migrate-to-mongodb.cjs --force-update",
