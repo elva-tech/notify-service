@@ -18,13 +18,18 @@
  */
 
 function normalizeToArray(to) {
+  let list;
   if (Array.isArray(to)) {
-    return to.map((e) => (typeof e === 'string' ? e.trim() : '')).filter(Boolean);
+    list = to.map((e) => (typeof e === 'string' ? e.trim() : '')).filter(Boolean);
+  } else if (typeof to === 'string' && to.trim()) {
+    list = [to.trim()];
+  } else {
+    throw new Error('At least one recipient email is required');
   }
-  if (typeof to === 'string' && to.trim()) {
-    return [to.trim()];
+  if (list.length === 0) {
+    throw new Error('At least one recipient email is required');
   }
-  throw new Error('At least one recipient email is required');
+  return list;
 }
 
 module.exports = {

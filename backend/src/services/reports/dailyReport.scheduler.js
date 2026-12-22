@@ -1,42 +1,22 @@
+/**
+ * Single-process interval that claims a durable daily report slot.
+ * Multi-instance safety comes from unique (reportDate, reportType, timezone).
+ */
+
 const config = require('../../config/env');
-const { logSystem } = require('../logging/businessLogger.service');
+const { getZonedClock, previousCalendarDateYmd } = require('../../utils/timezoneBounds');
 const { runDailyReport } = require('./dailyReport.service');
-const { previousCalendarDateYmd } = require('../../utils/timezoneBounds');
+const { logSystem } = require('../logging/businessLogger.service');
 
-/** @type {NodeJS.Timeout | null} */
-let intervalHandle = null;
-/** @type {string | null} */
-let lastTickKey = null;
-let running = false;
+/** @type {ReturnType<typeof setInterval> | null} */
+let timer = null;
+/** Prevent overlapping ticks in one process. */
+let tickRunning = false;
 
-function slotKey(now, timeZone, hour, minute) {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = Object.fromEntries(
-    fmt.formatToParts(now).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]),
-  );
-  if (Number(parts.hour) !== hour || Number(parts.minute) !== minute) {
-    return null;
+async function tick(now = new Date()) {
+  if (tickRunning) {
+    return;
   }
-  return `${parts.year}-${parts.month}-${parts.day}:${hour}:${minute}`;
-}
-
-function stopDailyReportScheduler() {
-  if (intervalHandle) {
-    clearInterval(intervalHandle);
-    intervalHandle = null;
-  }
-}
-
-function startDailyReportScheduler() {
-  stopDailyReportScheduler();
   if (!config.dailyReport?.enabled) {
     return;
   }
@@ -44,42 +24,56 @@ function startDailyReportScheduler() {
   const timeZone = config.dailyReport.timezone || 'Asia/Kolkata';
   const hour = config.dailyReport.hour ?? 8;
   const minute = config.dailyReport.minute ?? 0;
+  const clock = getZonedClock(now, timeZone);
 
-  intervalHandle = setInterval(() => {
-    tick({ timeZone, hour, minute }).catch(() => {});
-  }, 60_000);
+  if (clock.hour !== hour || clock.minute !== minute) {
+    return;
+  }
+
+  tickRunning = true;
+  try {
+    const reportDate = previousCalendarDateYmd(now, timeZone);
+    await runDailyReport({ reportDate, now });
+  } catch (err) {
+    logSystem('daily_report_scheduler_tick_failed', 'failed', {}, {
+      message: err instanceof Error ? err.message : 'unknown',
+    });
+  } finally {
+    tickRunning = false;
+  }
+}
+
+/**
+ * Start the daily report scheduler (safe to call once at boot).
+ */
+function startDailyReportScheduler() {
+  if (timer) {
+    return;
+  }
+  if (!config.dailyReport?.enabled) {
+    logSystem('daily_report_scheduler_skipped', 'completed', {}, { reason: 'disabled' });
+    return;
+  }
+
+  // Check every 30s so the configured minute is not missed.
+  timer = setInterval(() => {
+    tick().catch(() => {});
+  }, 30 * 1000);
+  if (typeof timer.unref === 'function') {
+    timer.unref();
+  }
 
   logSystem('daily_report_scheduler_started', 'completed', {}, {
-    timezone: timeZone,
-    hour,
-    minute,
+    timezone: config.dailyReport.timezone,
+    hour: config.dailyReport.hour,
+    minute: config.dailyReport.minute,
   });
 }
 
-async function tick(opts = {}) {
-  if (!config.dailyReport?.enabled) {
-    return { skipped: true };
-  }
-  if (running) {
-    return { skipped: true, reason: 'overlap' };
-  }
-
-  const timeZone = opts.timeZone || config.dailyReport.timezone || 'Asia/Kolkata';
-  const hour = opts.hour ?? config.dailyReport.hour ?? 8;
-  const minute = opts.minute ?? config.dailyReport.minute ?? 0;
-  const now = opts.now || new Date();
-  const key = slotKey(now, timeZone, hour, minute);
-  if (!key || key === lastTickKey) {
-    return { skipped: true, reason: 'not_scheduled_minute' };
-  }
-
-  running = true;
-  lastTickKey = key;
-  try {
-    const reportDate = previousCalendarDateYmd(now, timeZone);
-    return await runDailyReport({ reportDate, now });
-  } finally {
-    running = false;
+function stopDailyReportScheduler() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
   }
 }
 

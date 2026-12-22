@@ -3,11 +3,13 @@
  * Run: npm test
  */
 
-const { describe, it, beforeEach, afterEach, mock } = require('node:test');
+const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const EMAIL_ENV_KEYS = [
   'EMAIL_PROVIDER_ORDER',
+  'EMAIL_FAILOVER_ON_TEMPORARY_FAILURE',
+  'EMAIL_PROVIDER_TIMEOUT_MS',
   'BREVO_ENABLED',
   'BREVO_API_KEY',
   'BREVO_FROM_EMAIL',
@@ -21,16 +23,22 @@ const EMAIL_ENV_KEYS = [
   'SENDGRID_FROM_EMAIL',
   'SENDGRID_FROM_NAME',
   'EMAIL_FROM',
+  'MONGODB_URI',
 ];
 
 const MODULE_PATHS = [
   '../src/config/env',
+  '../src/db/connection',
+  '../src/repositories/emailTransaction.repository',
   '../src/services/email/providers/result',
   '../src/services/email/providers/interface',
+  '../src/services/email/providers/network',
   '../src/services/email/providers/brevo.provider',
   '../src/services/email/providers/resend.provider',
   '../src/services/email/providers/sendgrid.provider',
   '../src/services/email/providers/registry',
+  '../src/services/email/transactionId',
+  '../src/services/email/transaction.service',
   '../src/services/email/orchestrator',
   '../src/services/email/email.service',
   '../src/utils/providerErrorResponse',
@@ -47,14 +55,15 @@ function clearEmailModules() {
 }
 
 function resetEmailEnv() {
+  // Keep keys present so dotenv does not rehydrate secrets from .env during require.
   for (const key of EMAIL_ENV_KEYS) {
-    delete process.env[key];
+    process.env[key] = '';
   }
 }
 
 function loadWithEnv(envOverrides = {}) {
   resetEmailEnv();
-  Object.assign(process.env, envOverrides);
+  Object.assign(process.env, { ...envOverrides, MONGODB_URI: '' });
   clearEmailModules();
   return {
     env: require('../src/config/env'),
@@ -304,7 +313,7 @@ describe('Resend provider (mocked fetch)', () => {
     assert.equal(out.providerMessageId, 're_abc123');
   });
 
-  it('normalizes Resend temporary failure on network error', async () => {
+  it('normalizes Resend ambiguous network error as UNKNOWN', async () => {
     global.fetch = async () => {
       throw new Error('network down');
     };
@@ -321,83 +330,109 @@ describe('Resend provider (mocked fetch)', () => {
       html: '<p>x</p>',
     });
 
-    assert.equal(out.outcome, result.OUTCOMES.TEMPORARY_FAILURE);
+    assert.equal(out.outcome, result.OUTCOMES.UNKNOWN);
     assert.equal(out.providerMessageId, null);
+  });
+
+  it('normalizes Resend ECONNREFUSED as TEMPORARY_FAILURE', async () => {
+    global.fetch = async () => {
+      const err = new Error('connect ECONNREFUSED');
+      err.code = 'ECONNREFUSED';
+      throw err;
+    };
+
+    const { resend, result } = loadWithEnv({
+      RESEND_ENABLED: 'true',
+      RESEND_API_KEY: 're_test',
+      RESEND_FROM_EMAIL: 'noreply@example.com',
+    });
+
+    const out = await resend.sendEmail({
+      to: 'user@example.com',
+      subject: 'Hi',
+      html: '<p>x</p>',
+    });
+
+    assert.equal(out.outcome, result.OUTCOMES.TEMPORARY_FAILURE);
   });
 });
 
-describe('SendGrid provider adapter (mocked @sendgrid/mail)', () => {
+describe('SendGrid provider adapter (stubbed transport)', () => {
   afterEach(() => {
     resetEmailEnv();
     clearEmailModules();
-    mock.restoreAll();
   });
 
   it('normalizes accepted SendGrid send and captures x-message-id', async () => {
-    mock.module('@sendgrid/mail', {
-      defaultExport: {
-        setApiKey() {},
-        async send() {
-          return [{ statusCode: 202, headers: { 'x-message-id': 'sg-mid-1' } }];
-        },
-      },
-    });
-
-    clearEmailModules();
     const { sendgrid, result } = loadWithEnv({
       SENDGRID_ENABLED: 'true',
       SENDGRID_API_KEY: 'SG.test',
       EMAIL_FROM: 'noreply@example.com',
     });
 
-    const out = await sendgrid.sendEmail({
-      to: 'user@example.com',
-      subject: 'Hi',
-      html: '<p>x</p>',
-    });
+    // Stub the SDK transport without mock.module (not available on all Node versions).
+    const sgMail = require('@sendgrid/mail');
+    const originalSend = sgMail.send;
+    const originalSetApiKey = sgMail.setApiKey;
+    sgMail.setApiKey = () => {};
+    sgMail.send = async () => [{ statusCode: 202, headers: { 'x-message-id': 'sg-mid-1' } }];
 
-    assert.equal(out.provider, 'sendgrid');
-    assert.equal(out.outcome, result.OUTCOMES.ACCEPTED);
-    assert.equal(out.providerMessageId, 'sg-mid-1');
-    assert.equal(out.statusCode, 202);
+    try {
+      const out = await sendgrid.sendEmail({
+        to: 'user@example.com',
+        subject: 'Hi',
+        html: '<p>x</p>',
+      });
+
+      assert.equal(out.provider, 'sendgrid');
+      assert.equal(out.outcome, result.OUTCOMES.ACCEPTED);
+      assert.equal(out.providerMessageId, 'sg-mid-1');
+      assert.equal(out.statusCode, 202);
+    } finally {
+      sgMail.send = originalSend;
+      sgMail.setApiKey = originalSetApiKey;
+    }
   });
 
   it('normalizes SendGrid Unauthorized as REJECTED', async () => {
-    mock.module('@sendgrid/mail', {
-      defaultExport: {
-        setApiKey() {},
-        async send() {
-          const err = new Error('Unauthorized');
-          err.code = 401;
-          err.response = {
-            statusCode: 401,
-            body: { errors: [{ message: 'Unauthorized' }] },
-          };
-          throw err;
-        },
-      },
-    });
-
-    clearEmailModules();
     const { sendgrid, result } = loadWithEnv({
       SENDGRID_ENABLED: 'true',
       SENDGRID_API_KEY: 'SG.bad',
       EMAIL_FROM: 'noreply@example.com',
     });
 
-    const out = await sendgrid.sendEmail({
-      to: 'user@example.com',
-      subject: 'Hi',
-      html: '<p>x</p>',
-    });
+    const sgMail = require('@sendgrid/mail');
+    const originalSend = sgMail.send;
+    const originalSetApiKey = sgMail.setApiKey;
+    sgMail.setApiKey = () => {};
+    sgMail.send = async () => {
+      const err = new Error('Unauthorized');
+      err.code = 401;
+      err.response = {
+        statusCode: 401,
+        body: { errors: [{ message: 'Unauthorized' }] },
+      };
+      throw err;
+    };
 
-    assert.equal(out.outcome, result.OUTCOMES.REJECTED);
-    assert.equal(out.providerMessageId, null);
-    assert.match(out.message, /Unauthorized/);
+    try {
+      const out = await sendgrid.sendEmail({
+        to: 'user@example.com',
+        subject: 'Hi',
+        html: '<p>x</p>',
+      });
+
+      assert.equal(out.outcome, result.OUTCOMES.REJECTED);
+      assert.equal(out.providerMessageId, null);
+      assert.match(out.message, /Unauthorized/);
+    } finally {
+      sgMail.send = originalSend;
+      sgMail.setApiKey = originalSetApiKey;
+    }
   });
 });
 
-describe('email orchestrator (no failover)', () => {
+describe('email orchestrator (Prompt 2 failover)', () => {
   let originalFetch;
 
   beforeEach(() => {
@@ -410,7 +445,7 @@ describe('email orchestrator (no failover)', () => {
     clearEmailModules();
   });
 
-  it('sends via first enabled provider only', async () => {
+  it('sends via first enabled provider and stops on ACCEPTED', async () => {
     let brevoCalls = 0;
     let resendCalls = 0;
     global.fetch = async (url) => {
@@ -448,11 +483,12 @@ describe('email orchestrator (no failover)', () => {
     });
 
     assert.equal(out.provider, 'brevo');
+    assert.equal(out.finalStatus, 'SUCCESS');
     assert.equal(brevoCalls, 1);
     assert.equal(resendCalls, 0);
   });
 
-  it('does not call secondary when primary fails (Prompt 1 — no failover)', async () => {
+  it('fails over to secondary on TEMPORARY_FAILURE', async () => {
     let resendCalls = 0;
     global.fetch = async (url) => {
       if (String(url).includes('brevo')) {
@@ -480,11 +516,9 @@ describe('email orchestrator (no failover)', () => {
       RESEND_FROM_EMAIL: 'r@example.com',
     });
 
-    await assert.rejects(
-      () => orchestrator.send({ to: 'u@example.com', subject: 't', html: '<p>1</p>' }),
-      /upstream|Brevo|failed/i,
-    );
-    assert.equal(resendCalls, 0);
+    const out = await orchestrator.send({ to: 'u@example.com', subject: 't', html: '<p>1</p>' });
+    assert.equal(out.provider, 'resend');
+    assert.equal(resendCalls, 1);
   });
 
   it('throws when no providers are enabled', async () => {

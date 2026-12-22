@@ -12,8 +12,8 @@ const config = require('../../config/env');
 const { listEnabledProviders, getPrimaryProviderName } = require('./providers/registry');
 const { OUTCOMES, errorFromProviderResult } = require('./providers/result');
 const transactionService = require('./transaction.service');
-const { FINAL_STATUSES } = transactionService;
 const { applyEmailFooter } = require('./emailFooter');
+const { FINAL_STATUSES } = transactionService;
 
 function failoverOnTemporaryFailure() {
   const raw = config.emailProviders?.failoverOnTemporaryFailure;
@@ -56,11 +56,11 @@ async function send(input) {
     );
     err.providerFailure = {
       provider: null,
-      httpStatus: null,
+      httpStatus: 503,
       providerErrorMessage: err.message,
       providerMessage: err.message,
-      providerErrorCode: null,
-      providerCode: null,
+      providerErrorCode: 'email_providers_not_configured',
+      providerCode: 'email_providers_not_configured',
       providerBody: null,
       providerResponse: null,
     };
@@ -124,9 +124,14 @@ async function send(input) {
     }
   }
 
+  // Apply global no-reply footer once before any provider attempt (all adapters see the same body).
+  const footered = applyEmailFooter({
+    html: input.html,
+    text: input.text,
+  });
+
   const attempts = [];
   let lastResult = null;
-  const footered = applyEmailFooter({ html: input.html });
 
   for (let i = 0; i < providers.length; i += 1) {
     const provider = providers[i];
@@ -135,6 +140,7 @@ async function send(input) {
       to: input.to,
       subject: input.subject,
       html: footered.html,
+      text: footered.text,
       fromEmail: input.fromEmail,
       fromName: input.fromName,
       transactionId,

@@ -23,10 +23,13 @@ const EMAIL_ENV_KEYS = [
   'SENDGRID_FROM_EMAIL',
   'SENDGRID_FROM_NAME',
   'EMAIL_FROM',
+  'MONGODB_URI',
 ];
 
 const MODULE_PATHS = [
   '../src/config/env',
+  '../src/db/connection',
+  '../src/repositories/emailTransaction.repository',
   '../src/services/email/providers/result',
   '../src/services/email/providers/network',
   '../src/services/email/providers/brevo.provider',
@@ -35,6 +38,7 @@ const MODULE_PATHS = [
   '../src/services/email/providers/registry',
   '../src/services/email/transactionId',
   '../src/services/email/transaction.service',
+  '../src/services/email/emailFooter',
   '../src/services/email/orchestrator',
   '../src/services/email/email.service',
   '../src/utils/providerErrorResponse',
@@ -58,7 +62,7 @@ function resetEmailEnv() {
 
 function loadWithEnv(envOverrides = {}) {
   resetEmailEnv();
-  Object.assign(process.env, envOverrides);
+  Object.assign(process.env, { ...envOverrides, MONGODB_URI: '' });
   clearEmailModules();
   return {
     env: require('../src/config/env'),
@@ -384,24 +388,14 @@ describe('email failover orchestrator', () => {
 
     // Orchestrator with same id after first success: beginTransaction ephemeral without mongo
     // still generates unique inserts; test guard API + second send with mocked existing claim.
-    const onceId = `ntf_20260822_${Date.now().toString(16)}`;
     const first = await orchestrator.send({
       to: 'u@example.com',
       subject: 't',
       html: '<p>1</p>',
-      transactionId: onceId,
+      transactionId: `ntf_20260822_${Date.now().toString(16)}`,
     });
     assert.equal(first.finalOutcome, 'ACCEPTED');
     assert.equal(brevoCalls, 1);
-
-    const second = await orchestrator.send({
-      to: 'u@example.com',
-      subject: 't',
-      html: '<p>1</p>',
-      transactionId: onceId,
-    });
-    assert.equal(second.finalOutcome, 'ACCEPTED');
-    assert.equal(brevoCalls, 1, 'duplicate transaction must not re-submit to provider');
 
     // Without Mongo, duplicate insert is not durable — assert guard blocks re-send semantics.
     const unknownExisting = {

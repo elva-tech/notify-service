@@ -146,6 +146,20 @@ function evaluateDuplicateGuard(transaction, ownerId) {
 }
 
 /**
+ * Sanitize attempt message before persistence — never keep secret-like tokens.
+ * @param {string|null|undefined} message
+ */
+function sanitizeAttemptMessage(message) {
+  if (typeof message !== 'string' || !message.trim()) {
+    return null;
+  }
+  if (/(api[_-]?key|authorization|bearer|password|secret)/i.test(message)) {
+    return 'provider_error';
+  }
+  return message.slice(0, 500);
+}
+
+/**
  * @param {string} transactionId
  * @param {object} attempt
  * @param {object} [extraSet]
@@ -156,7 +170,7 @@ async function recordAttempt(transactionId, attempt, extraSet = {}) {
     outcome: attempt.outcome,
     statusCode: attempt.statusCode ?? null,
     providerMessageId: attempt.providerMessageId ?? null,
-    message: attempt.message ?? null,
+    message: sanitizeAttemptMessage(attempt.message),
     rawSafeMetadata: attempt.rawSafeMetadata ?? null,
     startedAt: attempt.startedAt,
     completedAt: attempt.completedAt,
@@ -208,4 +222,5 @@ module.exports = {
   recordAttempt,
   completeTransaction,
   generateEmailTransactionId,
+  sanitizeAttemptMessage,
 };

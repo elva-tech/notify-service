@@ -4,9 +4,9 @@ const { port, nodeEnv } = require('./config/env');
 const { connectRedis, disconnectRedis } = require('./services/redis.service');
 const { connectMongo, disconnectMongo, isMongoConfigured } = require('./db/connection');
 const { ensureIndexes } = require('./db/indexes');
+const { logSystem } = require('./services/logging/businessLogger.service');
 const { startDailyReportScheduler, stopDailyReportScheduler } = require('./services/reports/dailyReport.scheduler');
 const { startWalletMonitorScheduler, stopWalletMonitorScheduler } = require('./services/wallet/walletMonitor.scheduler');
-const { logSystem } = require('./services/logging/businessLogger.service');
 require('./businesses');
 
 /** @type {import('http').Server | null} */
@@ -94,6 +94,7 @@ async function start() {
       logSystem('mongodb_startup_failed', 'failed', {}, {
         message: err instanceof Error ? err.message : 'unknown',
       });
+      console.error('[elva-otp-service] MongoDB startup failed:', err.message);
       if (process.env.MONGODB_REQUIRED === 'true') {
         process.exit(1);
       }

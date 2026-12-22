@@ -6,7 +6,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --watch-path=./src --watch-path=./.env src/server.js",
-    "test": "node --test --test-force-exit test/**/*.test.js"
+    "test": "node --test --test-force-exit test/**/*.test.js",
+    "migrate:mongodb": "node scripts/migrate-to-mongodb.cjs",
+    "migrate:mongodb:dry-run": "node scripts/migrate-to-mongodb.cjs --dry-run",
+    "migrate:mongodb:force": "node scripts/migrate-to-mongodb.cjs --force-update",
+    "migrate:mongodb:verify": "node scripts/verify-mongodb-migration.cjs",
+    "db:indexes": "node scripts/ensure-indexes.cjs"
   },
   "engines": {
     "node": ">=18"
