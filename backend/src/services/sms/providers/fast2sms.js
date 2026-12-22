@@ -255,6 +255,14 @@ async function sendSMS(phone, message, logContext = {}) {
     });
   }
 
+  void require('../../wallet/fast2smsWalletMonitor.service').recordBillableSmsIfApplicable({
+    route: 'q',
+    phone,
+    logContext,
+    providerBody: body,
+    httpOk: response.ok,
+  }).catch(() => {});
+
   return body;
 }
 
@@ -361,6 +369,14 @@ async function sendDltSMS({ phone, senderId, templateId, messageId, variablesVal
       },
     );
   }
+
+  void require('../../wallet/fast2smsWalletMonitor.service').recordBillableSmsIfApplicable({
+    route: 'dlt',
+    phone,
+    logContext,
+    providerBody: body,
+    httpOk: response.ok,
+  }).catch(() => {});
 
   return body;
 }

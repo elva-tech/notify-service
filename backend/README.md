@@ -17,6 +17,7 @@ cp .env.example .env
 |--------|-------------|
 | `npm run dev` | Start with file watch (default port from `.env`) |
 | `npm start` | Production start |
+| `npm test` | Run automated tests |
 
 ## Environment
 
@@ -29,6 +30,11 @@ Copy `backend/.env.example` to `backend/.env`. Do not use a shared root `.env`.
 | `FAST2SMS_*` | SMS provider |
 | `SENDGRID_API_KEY`, `EMAIL_FROM` | Email provider |
 | `APP_CREDENTIALS_JSON` | `appId` → `apiKey` map |
+| `MONGODB_URI` | Required for Fast2SMS wallet monitoring + daily report dedupe |
+| `FAST2SMS_WALLET_*` | Wallet thresholds, SMS cost, monitoring toggle — see `.env.example` |
+| `NOTIFY_DAILY_REPORT_*` | Morning operational report (includes wallet overview) |
+
+See [docs/runbooks/fast2sms-wallet-monitoring.md](docs/runbooks/fast2sms-wallet-monitoring.md).
 
 ## API
 

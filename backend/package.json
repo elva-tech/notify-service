@@ -5,7 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch --watch-path=./src --watch-path=./.env src/server.js"
+    "dev": "node --watch --watch-path=./src --watch-path=./.env src/server.js",
+    "test": "node --test --test-force-exit test/**/*.test.js"
   },
   "engines": {
     "node": ">=18"
@@ -16,6 +17,7 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^8.4.1",
+    "mongodb": "^6.21.0",
     "redis": "^4.7.0",
     "uuid": "^14.0.0"
   }
