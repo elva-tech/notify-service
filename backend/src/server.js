@@ -6,6 +6,7 @@ const { connectMongo, disconnectMongo, isMongoConfigured } = require('./db/conne
 const { ensureIndexes } = require('./db/indexes');
 const { logSystem } = require('./services/logging/businessLogger.service');
 const { startDailyReportScheduler, stopDailyReportScheduler } = require('./services/reports/dailyReport.scheduler');
+const { startWalletMonitorScheduler, stopWalletMonitorScheduler } = require('./services/wallet/walletMonitor.scheduler');
 require('./businesses');
 
 /** @type {import('http').Server | null} */
@@ -59,6 +60,7 @@ async function shutdown(signal) {
 
     await disconnectRedis();
     stopDailyReportScheduler();
+    stopWalletMonitorScheduler();
     await disconnectMongo();
     clearTimeout(forceExit);
     logSystem('service_shutdown', 'completed', {}, { signal, port });
@@ -117,6 +119,13 @@ async function start() {
       startDailyReportScheduler();
     } catch (err) {
       logSystem('daily_report_scheduler_start_failed', 'failed', {}, {
+        message: err instanceof Error ? err.message : 'unknown',
+      });
+    }
+    try {
+      startWalletMonitorScheduler();
+    } catch (err) {
+      logSystem('fast2sms_wallet_scheduler_start_failed', 'failed', {}, {
         message: err instanceof Error ? err.message : 'unknown',
       });
     }

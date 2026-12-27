@@ -14,6 +14,9 @@ const COLLECTIONS = Object.freeze({
   AUDIT_LOGS: 'auditLogs',
   USAGE_COUNTERS: 'usageCounters',
   OTP_AUDIT_EVENTS: 'otpAuditEvents',
+  WALLET_MONITORING: 'walletMonitoring',
+  SMS_BILLING_DEDUCTIONS: 'smsBillingDeductions',
+  WALLET_NOTIFICATION_CLAIMS: 'walletNotificationClaims',
 });
 
 module.exports = {

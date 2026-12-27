@@ -14,8 +14,11 @@ const {
 } = require('../../utils/timezoneBounds');
 const {
   buildDailyMetrics,
+  buildSmsWalletMetrics,
   OPS_BRAND,
 } = require('./dailyReport.metrics');
+const walletMonitor = require('../wallet/fast2smsWalletMonitor.service');
+const walletRepo = require('../../repositories/walletMonitoring.repository');
 const {
   buildPlatformUrl,
   emailLink,
@@ -48,7 +51,7 @@ function formatMap(map) {
 /**
  * @param {object} metrics
  */
-function renderReportHtml(metrics) {
+function renderReportHtml(metrics, walletSectionHtml = '') {
   const o = metrics.overall;
   const e = metrics.email;
   const s = metrics.sms;
@@ -90,6 +93,7 @@ ${empty ? '<p><em>No transactions recorded.</em></p>' : ''}
 </ul>
 <p><strong>Provider usage</strong></p><ul>${formatMap(s.providerUsage)}</ul>
 <p><strong>Final failures by provider</strong></p><ul>${formatMap(s.failuresByProvider)}</ul>
+${walletSectionHtml}
 <p style="margin-top:20px;color:#71717a;font-size:12px;">Operational report only. No customer message bodies, secrets, or credentials are included.
 Provider attempts are not counted as separate transactions.</p>
 <p style="margin-top:16px;">${emailLink(buildPlatformUrl(PLATFORM_EMAIL_PATHS.platformDashboard), 'Open ELVA Notify platform')}</p>
@@ -148,7 +152,9 @@ async function runDailyReport(options = {}) {
       return { sent: false, reason: 'disabled' };
     }
 
-    const recipient = config.failureAlert?.email || config.dailyReport?.email;
+    const recipient = config.dailyReport?.email
+      || config.failureAlert?.email
+      || config.integrations?.adminNotifyEmail;
     if (!recipient) {
       return { sent: false, reason: 'no_recipient' };
     }
@@ -180,6 +186,39 @@ async function runDailyReport(options = {}) {
       return { sent: false, reason: 'generate_failed', reportDate };
     }
 
+    let walletSectionHtml = '';
+    if (walletMonitor.isEnabled()) {
+      try {
+        const smsWallet = await buildSmsWalletMetrics(bounds);
+        const walletSync = await walletMonitor.syncActualWallet({ resetBillableCounter: true });
+        const state = walletSync.state || await walletRepo.getState();
+        const walletSnapshot = {
+          actualBalancePaise: walletSync.stale
+            ? state?.lastKnownGoodBalancePaise ?? state?.actualBalancePaise ?? null
+            : walletSync.wallet.balancePaise,
+          estimatedBalancePaise: state?.estimatedBalancePaise ?? null,
+          billableSmsCount: smsWallet.billableSmsCount,
+          estimatedSpendPaise: smsWallet.estimatedSpendPaise,
+          alertStatus: state?.alertStatus ?? 'UNKNOWN',
+          criticalModeEnabled: Boolean(state?.criticalModeEnabled),
+          lastWarningMilestonePaise: state?.lastWarningMilestonePaise ?? null,
+          lastSyncedAt: state?.lastSuccessfulWalletFetchAt
+            ? new Date(state.lastSuccessfulWalletFetchAt).toISOString()
+            : (state?.lastSyncedAt ? new Date(state.lastSyncedAt).toISOString() : null),
+          providerSmsCount: walletSync.stale
+            ? state?.lastKnownGoodSmsCount ?? state?.providerSmsCount ?? null
+            : walletSync.wallet.smsCount,
+          walletStale: walletSync.stale,
+        };
+        walletSectionHtml = walletMonitor.renderWalletOverviewForReport(walletSnapshot);
+      } catch (walletErr) {
+        logErrorCategory('daily_report_wallet_section_failed', 'failed', {}, {
+          reportDate,
+          message: walletErr instanceof Error ? walletErr.message : 'unknown',
+        });
+      }
+    }
+
     if (!claim.ephemeral) {
       await dailyReportRepo.updateDailyReport(claim.reportId, {
         status: 'generated',
@@ -192,7 +231,7 @@ async function runDailyReport(options = {}) {
       const delivery = await emailService.sendEmail({
         to: recipient,
         subject: `[ELVA Notify] Daily Report — ${reportDate}`,
-        html: renderReportHtml(metrics),
+        html: renderReportHtml(metrics, walletSectionHtml),
         transactionId: `opsreport_${reportDate.replace(/-/g, '')}`,
         brandId: OPS_BRAND,
         templateKey: 'ops_daily_report',
