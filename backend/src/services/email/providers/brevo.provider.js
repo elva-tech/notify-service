@@ -6,6 +6,7 @@ const {
   safeMetadata,
 } = require('./result');
 const { classifyNetworkError, classifyHttpOutcome } = require('./network');
+const { normalizeAttachments, toBase64 } = require('../attachments');
 
 const PROVIDER = 'brevo';
 const API_URL = 'https://api.brevo.com/v3/smtp/email';
@@ -73,6 +74,13 @@ async function sendEmail(input) {
     subject: input.subject,
     htmlContent: input.html,
   };
+  const attachments = normalizeAttachments(input.attachments);
+  if (attachments.length > 0) {
+    payload.attachment = attachments.map((a) => ({
+      name: a.filename,
+      content: toBase64(a.content),
+    }));
+  }
 
   const headers = {
     accept: 'application/json',

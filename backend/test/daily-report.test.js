@@ -131,6 +131,7 @@ describe('Phase 4 daily report — send + dedupe + isolation', () => {
     clearModules();
     process.env.MONGODB_URI = '';
     process.env.NOTIFY_DAILY_REPORT_ENABLED = 'true';
+    process.env.NOTIFY_DAILY_REPORT_EMAILS = 'ops-test@example.com';
     process.env.NOTIFY_FAILURE_ALERT_EMAIL = 'ops-test@example.com';
     process.env.NOTIFY_REPORT_TIMEZONE = 'Asia/Kolkata';
     delete require.cache[require.resolve('../src/config/env')];
@@ -192,8 +193,8 @@ describe('Phase 4 daily report — send + dedupe + isolation', () => {
     const result = await service.runDailyReport({ reportDate: '2026-08-21' });
     assert.equal(result.sent, true);
     assert.equal(calls.length, 1);
-    assert.match(calls[0].html, /No transactions recorded/);
-    assert.match(calls[0].html, /Total transactions: 0/);
+    assert.match(calls[0].html, /No communications recorded/);
+    assert.match(calls[0].html, /Daily Communication Summary/);
     assert.equal(calls[0].brandId, 'ELVA_OPS');
     assert.equal(calls[0].templateKey, 'ops_daily_report');
     assert.match(calls[0].transactionId, /^opsreport_/);
@@ -340,7 +341,8 @@ describe('Phase 4 daily report — send + dedupe + isolation', () => {
     });
     assert.doesNotMatch(html, /api[_-]?key|Bearer |password/i);
     assert.doesNotMatch(html, /<p>Hello customer/);
-    assert.match(html, /Operational report only/);
+    assert.match(html, /Executive summary only/);
+    assert.match(html, /View Detailed Communication Report/);
   });
 
   it('5. SMS metrics helper shape supports existing statuses', () => {

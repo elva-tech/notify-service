@@ -111,7 +111,11 @@ Observer/aggregation email summarizing the **previous calendar day** (not part o
 | `NOTIFY_DAILY_REPORT_ENABLED` | Enable scheduler (default `true`) |
 | `NOTIFY_REPORT_TIMEZONE` | IANA timezone (default `Asia/Kolkata`) |
 | `NOTIFY_DAILY_REPORT_HOUR` / `NOTIFY_DAILY_REPORT_MINUTE` | Local send time (default `08:00`) |
-| `NOTIFY_FAILURE_ALERT_EMAIL` | Report recipient (same as failure alerts) |
+| `NOTIFY_DAILY_REPORT_EMAILS` | Comma-separated daily report recipients (**takes precedence**) |
+| `NOTIFY_DAILY_REPORT_EMAIL` | Single recipient fallback when `NOTIFY_DAILY_REPORT_EMAILS` is unset |
+| `ADMIN_NOTIFY_EMAIL` | Last-resort recipient if neither daily-report variable is set |
+
+Daily report emails are **executive summaries** with a portal CTA to `/platform/communication-reports?date=YYYY-MM-DD`. They never include customer message bodies.
 
 Counting: **one row in `emailTransactions` = one EMAIL transaction** (provider attempts are not transactions). Ops/report/alert mail (`ELVA_OPS`, `ops_*` templates, `opsreport_` / `opsalert_` ids) is excluded. SMS metrics come from `messages` (`channel=SMS`) using existing statuses only.
 
@@ -127,8 +131,15 @@ Authenticated Ops APIs (all require `requireOpsAdmin` / `X-Ops-Admin-Token`):
 | `GET /ops/notify/failures` | Recent failures (masked recipients, limited) |
 | `GET /ops/notify/alerts` | Operational DELIVERY_FAILURE alerts |
 | `GET /ops/notify/reports/daily` | Persisted daily report rows (no regenerate) |
+| `GET /ops/communication-reports/overview` | Multi-tenant KPIs + account breakdown + volume series |
+| `GET /ops/communication-reports/calendar` | Monthly activity map (`year`, `month`) |
+| `GET /ops/communication-reports/accounts` | Account-wise aggregates for a day or range |
+| `GET /ops/communication-reports/transactions` | Paginated audit list (privacy-safe serialization) |
+| `GET /ops/communication-reports/transactions/:id` | Transaction detail (failed bodies for admins only) |
+| `GET /ops/communication-reports/export?format=csv\|pdf` | Download detailed report (`includeFailedBodies=1` for CSV only) |
+| `POST /ops/communication-reports/share-email` | Email daily-style summary + CSV/PDF attachment (`recipient`, `format`, `date` or `from`/`toDate`) |
 
-Frontend: `/platform/notify` (ApprovalsGate + same sessionStorage ops token as Live Logs). Polls every 15s; stops on 401/403; pauses when the tab is hidden.
+Frontend: `/platform/communication-reports` (calendar + audit tables). `/platform/notify` remains the live failure feed. Both use the same ops admin token (`X-Ops-Admin-Token` / Bearer).
 
 ## Phase 2 — Application approval + secure API access
 

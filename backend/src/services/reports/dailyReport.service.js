@@ -48,6 +48,36 @@ function formatMap(map) {
     .join('');
 }
 
+function kpiCard(label, value, accent = '#2563eb') {
+  return `<td style="padding:8px;vertical-align:top;width:25%;">
+  <div style="border:1px solid #e4e4e7;border-radius:8px;padding:12px 14px;background:#fafafa;">
+  <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#71717a;">${escapeHtml(label)}</div>
+  <div style="font-size:22px;font-weight:600;color:${accent};margin-top:6px;">${escapeHtml(String(value))}</div>
+  </div></td>`;
+}
+
+function renderAccountTable(accounts) {
+  const rows = (accounts || []).slice(0, 40);
+  if (!rows.length) {
+    return '<p style="color:#71717a;">No account activity recorded.</p>';
+  }
+  const tr = rows.map((a) => `<tr>
+  <td style="padding:8px 10px;border-bottom:1px solid #e4e4e7;">${escapeHtml(a.accountName)}</td>
+  <td style="padding:8px 10px;border-bottom:1px solid #e4e4e7;text-align:right;">${a.sms}</td>
+  <td style="padding:8px 10px;border-bottom:1px solid #e4e4e7;text-align:right;">${a.email}</td>
+  <td style="padding:8px 10px;border-bottom:1px solid #e4e4e7;text-align:right;">${a.total}</td>
+  <td style="padding:8px 10px;border-bottom:1px solid #e4e4e7;text-align:right;">${a.failed}</td>
+  </tr>`).join('');
+  return `<table style="width:100%;border-collapse:collapse;font-size:13px;">
+  <thead><tr style="background:#f4f4f5;">
+  <th style="text-align:left;padding:8px 10px;">Account</th>
+  <th style="text-align:right;padding:8px 10px;">SMS</th>
+  <th style="text-align:right;padding:8px 10px;">Email</th>
+  <th style="text-align:right;padding:8px 10px;">Total</th>
+  <th style="text-align:right;padding:8px 10px;">Failed</th>
+  </tr></thead><tbody>${tr}</tbody></table>`;
+}
+
 /**
  * @param {object} metrics
  */
@@ -56,47 +86,48 @@ function renderReportHtml(metrics, walletSectionHtml = '') {
   const e = metrics.email;
   const s = metrics.sms;
   const empty = o.total === 0;
+  const reportUrl = buildPlatformUrl(
+    PLATFORM_EMAIL_PATHS.platformCommunicationReports(metrics.reportDate),
+  );
+
+  const providerLines = formatMap({
+    ...(e.providerUsage || {}),
+    ...Object.fromEntries(
+      Object.entries(s.providerUsage || {}).map(([k, v]) => [`sms:${k}`, v]),
+    ),
+  });
 
   return `<!DOCTYPE html>
-<html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#18181b;line-height:1.45;">
-<h2 style="margin:0 0 8px;">ELVA Notify Daily Report</h2>
-<p style="margin:0 0 16px;">Date: <strong>${escapeHtml(metrics.reportDate)}</strong>
-&nbsp;·&nbsp;Timezone: ${escapeHtml(metrics.timezone)}
-&nbsp;·&nbsp;Window (UTC): ${escapeHtml(metrics.window.startUtc)} → ${escapeHtml(metrics.window.endUtc)}</p>
-${empty ? '<p><em>No transactions recorded.</em></p>' : ''}
-<h3>Overall</h3>
-<ul>
-<li>Total transactions: ${o.total}</li>
-<li>Successful: ${o.successful} (${o.successRatePct}%)</li>
-<li>Failed: ${o.failed}</li>
-<li>Unknown: ${o.unknown}</li>
-</ul>
-<h3>EMAIL</h3>
-<ul>
-<li>Total: ${e.total}</li>
-<li>Successful: ${e.successful} (${e.successRatePct}%)</li>
-<li>Failed: ${e.failed}</li>
-<li>Unknown: ${e.unknown}</li>
-<li>Used fallback: ${e.usedFallback}</li>
-</ul>
-<p><strong>Final provider usage</strong></p><ul>${formatMap(e.providerUsage)}</ul>
-<p><strong>Provider attempts by outcome</strong> (attempts ≠ transactions)</p><ul>${formatMap(e.attemptOutcomes)}</ul>
-<p><strong>Final failures by provider</strong></p><ul>${formatMap(e.failuresByProvider)}</ul>
-<p><strong>Final failures by category</strong></p><ul>${formatMap(e.failuresByCategory)}</ul>
-<h3>SMS</h3>
-<ul>
-<li>Total: ${s.total}</li>
-<li>Successful: ${s.successful} (${s.successRatePct}%)</li>
-<li>Failed: ${s.failed}</li>
-<li>Unknown: ${s.unknown}</li>
-<li>Pending (existing statuses only): ${s.pending}</li>
-</ul>
-<p><strong>Provider usage</strong></p><ul>${formatMap(s.providerUsage)}</ul>
-<p><strong>Final failures by provider</strong></p><ul>${formatMap(s.failuresByProvider)}</ul>
-${walletSectionHtml}
-<p style="margin-top:20px;color:#71717a;font-size:12px;">Operational report only. No customer message bodies, secrets, or credentials are included.
-Provider attempts are not counted as separate transactions.</p>
-<p style="margin-top:16px;">${emailLink(buildPlatformUrl(PLATFORM_EMAIL_PATHS.platformDashboard), 'Open ELVA Notify platform')}</p>
+<html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#18181b;line-height:1.5;margin:0;padding:0;background:#f8fafc;">
+<div style="max-width:640px;margin:0 auto;padding:24px 16px;">
+<div style="background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:20px 22px;">
+<h1 style="margin:0 0 4px;font-size:20px;">ELVA Notify – Daily Communication Summary</h1>
+<p style="margin:0 0 20px;color:#52525b;font-size:13px;">
+Reporting date: <strong>${escapeHtml(metrics.reportDate)}</strong>
+&nbsp;·&nbsp;Timezone: ${escapeHtml(metrics.timezone)}</p>
+${empty ? '<p><em>No communications recorded for this period.</em></p>' : ''}
+<table style="width:100%;border-collapse:collapse;margin-bottom:20px;"><tr>
+${kpiCard('Total', o.total)}
+${kpiCard('SMS', s.total, '#0d9488')}
+${kpiCard('Email', e.total, '#7c3aed')}
+${kpiCard('Success rate', `${o.successRatePct}%`, '#16a34a')}
+</tr><tr>
+${kpiCard('Successful', o.successful, '#16a34a')}
+${kpiCard('Failed', o.failed, '#dc2626')}
+${kpiCard('Unknown', o.unknown, '#ca8a04')}
+${kpiCard('Fallback emails', e.usedFallback, '#2563eb')}
+</tr></table>
+<h2 style="font-size:15px;margin:20px 0 8px;">Account activity</h2>
+${renderAccountTable(metrics.accounts)}
+<h2 style="font-size:15px;margin:20px 0 8px;">Provider summary</h2>
+<ul style="margin:0 0 16px;padding-left:20px;">${providerLines}</ul>
+<p style="margin:0 0 8px;font-size:12px;color:#71717a;">Email failover transactions: ${e.usedFallback}. Provider attempts are not separate transactions.</p>
+${walletSectionHtml || ''}
+<div style="margin-top:24px;text-align:center;">
+<a href="${escapeHtml(reportUrl)}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;">View Detailed Communication Report</a>
+</div>
+<p style="margin-top:20px;color:#71717a;font-size:11px;">Executive summary only — no customer message bodies. Sign in to the admin portal to open the full audit dashboard.</p>
+</div></div>
 </body></html>`;
 }
 
@@ -144,7 +175,7 @@ async function claimReportSlot(reportDate, timezone) {
 /**
  * Generate + send previous calendar day's report (or explicit reportDate).
  * Never throws to callers — returns a result object.
- * @param {{ reportDate?: string, now?: Date }} [options]
+ * @param {{ reportDate?: string, now?: Date, forceSend?: boolean }} [options]
  */
 async function runDailyReport(options = {}) {
   try {
@@ -152,10 +183,14 @@ async function runDailyReport(options = {}) {
       return { sent: false, reason: 'disabled' };
     }
 
-    const recipient = config.dailyReport?.email
-      || config.failureAlert?.email
-      || config.integrations?.adminNotifyEmail;
-    if (!recipient) {
+    const recipients = Array.isArray(config.dailyReport?.emails) && config.dailyReport.emails.length > 0
+      ? config.dailyReport.emails
+      : [];
+    const adminFallback = config.integrations?.adminNotifyEmail;
+    const resolvedRecipients = recipients.length > 0
+      ? recipients
+      : (adminFallback ? [adminFallback] : []);
+    if (resolvedRecipients.length === 0) {
       return { sent: false, reason: 'no_recipient' };
     }
 
@@ -164,14 +199,26 @@ async function runDailyReport(options = {}) {
       || previousCalendarDateYmd(options.now || new Date(), timeZone);
     const bounds = previousCalendarDayBounds(reportDate, timeZone);
 
-    const claim = await claimReportSlot(reportDate, timeZone);
-    if (!claim) {
-      return { sent: false, reason: 'duplicate', reportDate };
+    let claim;
+    if (options.forceSend) {
+      claim = {
+        reportId: `manual_${randomUUID()}`,
+        reportDate,
+        timezone: timeZone,
+        ephemeral: true,
+      };
+    } else {
+      claim = await claimReportSlot(reportDate, timeZone);
+      if (!claim) {
+        return { sent: false, reason: 'duplicate', reportDate };
+      }
     }
 
     let metrics;
     try {
       metrics = await buildDailyMetrics(bounds);
+      const { aggregateByBrand } = require('./communicationReports.service');
+      metrics.accounts = await aggregateByBrand(bounds);
     } catch (genErr) {
       logErrorCategory('daily_report_generate_failed', 'failed', {}, {
         reportDate,
@@ -228,14 +275,18 @@ async function runDailyReport(options = {}) {
     }
 
     try {
-      const delivery = await emailService.sendEmail({
-        to: recipient,
-        subject: `[ELVA Notify] Daily Report — ${reportDate}`,
-        html: renderReportHtml(metrics, walletSectionHtml),
-        transactionId: `opsreport_${reportDate.replace(/-/g, '')}`,
-        brandId: OPS_BRAND,
-        templateKey: 'ops_daily_report',
-      });
+      let delivery = null;
+      for (const to of resolvedRecipients) {
+        // eslint-disable-next-line no-await-in-loop
+        delivery = await emailService.sendEmail({
+          to,
+          subject: `[ELVA Notify] Daily Communication Summary — ${reportDate}`,
+          html: renderReportHtml(metrics, walletSectionHtml),
+          transactionId: `opsreport_${reportDate.replace(/-/g, '')}_${to.replace(/[@.]/g, '_').slice(0, 24)}`,
+          brandId: OPS_BRAND,
+          templateKey: 'ops_daily_report',
+        });
+      }
 
       if (!claim.ephemeral) {
         await dailyReportRepo.updateDailyReport(claim.reportId, {
