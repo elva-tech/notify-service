@@ -6,6 +6,7 @@ const {
   safeMetadata,
 } = require('./result');
 const { classifyNetworkError, classifyHttpOutcome } = require('./network');
+const { normalizeAttachments, toBase64 } = require('../attachments');
 
 const PROVIDER = 'resend';
 const API_URL = 'https://api.resend.com/emails';
@@ -78,6 +79,13 @@ async function sendEmail(input) {
     subject: input.subject,
     html: input.html,
   };
+  const attachments = normalizeAttachments(input.attachments);
+  if (attachments.length > 0) {
+    payload.attachments = attachments.map((a) => ({
+      filename: a.filename,
+      content: toBase64(a.content),
+    }));
+  }
 
   const headers = {
     Authorization: `Bearer ${apiKey}`,

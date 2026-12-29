@@ -51,6 +51,10 @@ const PLATFORM_EMAIL_PATHS = {
   platformApprovals: '/platform/approvals',
   platformDashboard: '/platform',
   platformNotify: '/platform/notify',
+  platformCommunicationReports: (reportDate) => {
+    const q = reportDate ? `?date=${encodeURIComponent(reportDate)}` : '';
+    return `/platform/communication-reports${q}`;
+  },
   platformBusinesses: '/platform/businesses',
   playground: '/playground',
 };

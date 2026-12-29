@@ -145,6 +145,7 @@ async function send(input) {
       fromName: input.fromName,
       transactionId,
       idempotencyKey: transactionId,
+      attachments: input.attachments,
     });
     const completedAt = new Date();
 

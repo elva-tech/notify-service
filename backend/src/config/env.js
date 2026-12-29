@@ -85,12 +85,25 @@ const failoverOnTemporaryFailure = parseBoolFlag(
   true,
 );
 
+const { parseEmailList, isValidEmail } = require('../utils/emailList');
+
 const failureAlertEnabled = parseBoolFlag(process.env.NOTIFY_FAILURE_ALERT_ENABLED, true);
 const failureAlertEmail = process.env.NOTIFY_FAILURE_ALERT_EMAIL?.trim()
   || 'arunpn866@gmail.com';
 
 const dailyReportEnabled = parseBoolFlag(process.env.NOTIFY_DAILY_REPORT_ENABLED, true);
 const dailyReportEmail = process.env.NOTIFY_DAILY_REPORT_EMAIL?.trim() || null;
+/** Precedence: NOTIFY_DAILY_REPORT_EMAILS (comma-separated) then NOTIFY_DAILY_REPORT_EMAIL */
+const dailyReportEmails = (() => {
+  const fromList = parseEmailList(process.env.NOTIFY_DAILY_REPORT_EMAILS);
+  if (fromList.length > 0) {
+    return fromList;
+  }
+  if (dailyReportEmail && isValidEmail(dailyReportEmail)) {
+    return [dailyReportEmail];
+  }
+  return [];
+})();
 const reportTimezone = process.env.NOTIFY_REPORT_TIMEZONE?.trim() || 'Asia/Kolkata';
 const reportHour = parseInt(process.env.NOTIFY_DAILY_REPORT_HOUR || '8', 10);
 const reportMinute = parseInt(process.env.NOTIFY_DAILY_REPORT_MINUTE || '0', 10);
@@ -194,7 +207,9 @@ module.exports = {
   },
   dailyReport: {
     enabled: dailyReportEnabled,
-    email: dailyReportEmail,
+    /** @deprecated single-recipient mirror — prefer emails */
+    email: dailyReportEmails[0] || dailyReportEmail,
+    emails: dailyReportEmails,
     timezone: reportTimezone,
     hour: Number.isNaN(reportHour) ? 8 : Math.min(23, Math.max(0, reportHour)),
     minute: Number.isNaN(reportMinute) ? 0 : Math.min(59, Math.max(0, reportMinute)),

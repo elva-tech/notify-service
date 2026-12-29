@@ -7,6 +7,7 @@ const {
   safeMetadata,
 } = require('./result');
 const { classifyNetworkError, classifyHttpOutcome } = require('./network');
+const { normalizeAttachments, toBase64 } = require('../attachments');
 
 const PROVIDER = 'sendgrid';
 
@@ -86,6 +87,15 @@ async function sendEmail(input) {
       subject: input.subject,
       html: input.html,
     };
+    const attachments = normalizeAttachments(input.attachments);
+    if (attachments.length > 0) {
+      msg.attachments = attachments.map((a) => ({
+        content: toBase64(a.content),
+        filename: a.filename,
+        type: a.contentType,
+        disposition: 'attachment',
+      }));
+    }
     // SendGrid mail send has no true idempotency key; attach Notify txn for tracing only.
     if (notifyTxn) {
       msg.customArgs = { notifyTransactionId: String(notifyTxn) };
