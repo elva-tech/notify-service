@@ -4,22 +4,27 @@ const cors = require('cors');
 const routes = require('./routes');
 const requestId = require('./middleware/requestId');
 const rateLimiter = require('./middleware/rateLimiter');
+const { trustProxy } = require('./config/env');
 require('./businesses');
 const { listBusinesses } = require('./businesses');
 
 const app = express();
+if (trustProxy) {
+  app.set('trust proxy', trustProxy);
+}
 const publicDir = path.join(__dirname, '../public');
 const opsViewerPath = path.join(publicDir, 'ops.html');
 const opsRawViewerPath = path.join(publicDir, 'ops-raw.html');
 
 app.use(express.json());
 app.use(requestId);
-app.use(cors({
+const corsOptions = {
   origin: '*',
   methods: ['GET', 'POST'],
-  allowedHeaders: ['Content-Type', 'X-Ops-Admin-Token', 'Authorization'],
-}));
-app.options('*', cors());
+  allowedHeaders: ['Content-Type', 'X-Ops-Admin-Token', 'X-Portal-Session', 'Authorization'],
+};
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use((req, res, next) => {
   if (req.path.startsWith('/ops/')) {
     next();

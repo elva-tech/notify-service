@@ -14,6 +14,7 @@ export interface IntegrationCatalog {
 
 export interface BrandRequestPublic {
   id: string;
+  requestKind?: 'onboarding' | 'amendment';
   status: 'pending' | 'approved' | 'rejected';
   brandId: string;
   brandName: string;
@@ -204,6 +205,8 @@ export interface AdminCredentialSummary {
   accessRequestId: string | null;
   scopes: string[];
   status: string;
+  legacyEnvCredential?: boolean;
+  canImportToMongo?: boolean;
   createdAt: string | null;
   activatedAt: string | null;
   lastUsedAt: string | null;
@@ -236,6 +239,166 @@ export async function fetchAdminApplications(
   return fetchIntegrationJson(`/integrations/admin/applications${qs}`, {
     headers: adminHeaders(token),
   });
+}
+
+export interface BrandAdminSummary {
+  brandId: string;
+  brandName: string;
+  status: 'active' | 'suspended' | 'pending';
+  templates: { otp: string[]; notify: string[]; email: string[] };
+  approvedAt: string | null;
+}
+
+export async function fetchAdminBrandSummary(
+  token: string,
+  brandId: string,
+): Promise<BrandAdminSummary> {
+  const data = await fetchIntegrationJson<{ brand: BrandAdminSummary }>(
+    `/integrations/admin/brands/${encodeURIComponent(brandId)}`,
+    { headers: adminHeaders(token) },
+  );
+  return data.brand;
+}
+
+export async function setAdminBrandStatus(
+  token: string,
+  brandId: string,
+  body: { status: 'active' | 'suspended'; actor?: string },
+): Promise<BrandAdminSummary> {
+  const data = await fetchIntegrationJson<{ brand: BrandAdminSummary }>(
+    `/integrations/admin/brands/${encodeURIComponent(brandId)}/status`,
+    {
+      method: 'POST',
+      headers: adminHeaders(token),
+      body: JSON.stringify(body),
+    },
+  );
+  return data.brand;
+}
+
+export async function importLegacyBrandToMongo(
+  token: string,
+  brandId: string,
+  body: { actor?: string } = {},
+): Promise<{ message: string; result: { appId: string; alreadyImported: boolean } }> {
+  return fetchIntegrationJson(`/integrations/admin/brands/${encodeURIComponent(brandId)}/import-legacy`, {
+    method: 'POST',
+    headers: adminHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function purgeAdminBrand(
+  token: string,
+  brandId: string,
+  body: { preserveHistory?: boolean; actor?: string } = {},
+): Promise<{ result: unknown }> {
+  return fetchIntegrationJson(`/integrations/admin/brands/${encodeURIComponent(brandId)}/purge`, {
+    method: 'POST',
+    headers: adminHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+const PORTAL_SESSION_KEY = 'elva-portal-session';
+const PORTAL_EMAIL_KEY = 'elva-portal-email';
+
+export function getPortalSessionToken(): string {
+  if (typeof window === 'undefined') return '';
+  return sessionStorage.getItem(PORTAL_SESSION_KEY) ?? '';
+}
+
+export function setPortalSessionToken(token: string) {
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem(PORTAL_SESSION_KEY, token.trim());
+}
+
+export function getPortalEmail(): string {
+  if (typeof window === 'undefined') return '';
+  return sessionStorage.getItem(PORTAL_EMAIL_KEY) ?? '';
+}
+
+export function setPortalEmail(email: string) {
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem(PORTAL_EMAIL_KEY, email.trim());
+}
+
+export function clearPortalSessionToken() {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem(PORTAL_SESSION_KEY);
+  sessionStorage.removeItem(PORTAL_EMAIL_KEY);
+}
+
+function portalHeaders(): HeadersInit {
+  const token = getPortalSessionToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'X-Portal-Session': token } : {}),
+  };
+}
+
+export async function sendPortalLoginCode(email: string): Promise<void> {
+  await fetchIntegrationJson('/integrations/portal/send-code', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyPortalLoginCode(
+  email: string,
+  code: string,
+): Promise<{ token: string; email: string }> {
+  const data = await fetchIntegrationJson<{
+    session: { token: string; email: string };
+  }>('/integrations/portal/verify-code', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  });
+  setPortalSessionToken(data.session.token);
+  setPortalEmail(data.session.email);
+  return data.session;
+}
+
+export async function fetchPortalMyRequests(): Promise<BrandRequestPublic[]> {
+  const data = await fetchIntegrationJson<{ requests: BrandRequestPublic[] }>(
+    '/integrations/portal/me/requests',
+    { headers: portalHeaders() },
+  );
+  return data.requests;
+}
+
+export async function fetchPortalMyBrands(): Promise<
+  { brandId: string; brandName: string; status: string; templates: BrandRequestPublic['templates'] }[]
+> {
+  const data = await fetchIntegrationJson<{
+    brands: { brandId: string; brandName: string; status: string; templates: BrandRequestPublic['templates'] }[];
+  }>('/integrations/portal/me/brands', { headers: portalHeaders() });
+  return data.brands;
+}
+
+export async function fetchPortalCatalog(): Promise<IntegrationCatalog> {
+  const data = await fetchIntegrationJson<{ catalog: IntegrationCatalog }>(
+    '/integrations/portal/catalog',
+  );
+  return data.catalog;
+}
+
+export async function submitPortalAmendment(payload: {
+  brandId: string;
+  name: string;
+  team?: string;
+  notes?: string;
+  templates: { otp: string[]; notify: string[]; email: string[] };
+}): Promise<BrandRequestPublic> {
+  const data = await fetchIntegrationJson<{ request: BrandRequestPublic }>(
+    '/integrations/portal/amendments',
+    {
+      method: 'POST',
+      headers: portalHeaders(),
+      body: JSON.stringify(payload),
+    },
+  );
+  return data.request;
 }
 
 export async function renewCredentialByAppId(

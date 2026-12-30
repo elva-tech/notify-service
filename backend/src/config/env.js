@@ -48,6 +48,28 @@ function parseBoolFlag(raw, defaultValue) {
   return String(raw).trim().toLowerCase() === 'true';
 }
 
+/** Express `trust proxy` setting for correct req.ip behind ALB/nginx. */
+function resolveTrustProxy() {
+  const raw = process.env.TRUST_PROXY?.trim();
+  if (!raw) {
+    return (process.env.NODE_ENV || 'development') === 'production' ? 1 : false;
+  }
+  const lowered = raw.toLowerCase();
+  if (lowered === 'false' || lowered === '0' || lowered === 'no') {
+    return false;
+  }
+  if (lowered === 'true' || lowered === '1' || lowered === 'yes') {
+    return 1;
+  }
+  const hops = parseInt(raw, 10);
+  if (!Number.isNaN(hops) && hops > 0) {
+    return hops;
+  }
+  return false;
+}
+
+const trustProxy = resolveTrustProxy();
+
 function parseProviderOrder(raw) {
   const fallback = ['brevo', 'resend', 'sendgrid'];
   if (typeof raw !== 'string' || !raw.trim()) {
@@ -133,6 +155,7 @@ const walletRequestTimeoutMs = parseInt(process.env.FAST2SMS_WALLET_REQUEST_TIME
 module.exports = {
   port,
   nodeEnv: process.env.NODE_ENV || 'development',
+  trustProxy,
   mongodb: {
     uri: process.env.MONGODB_URI || null,
     database: process.env.MONGODB_DATABASE?.trim() || 'elva_notify',

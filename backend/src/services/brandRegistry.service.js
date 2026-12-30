@@ -167,6 +167,12 @@ function validateBrandEntry(brandId, entry) {
     throw new Error(`Brand "${brandId}" brandName must be at most 30 characters`);
   }
 
+  if (entry.contactEmail !== undefined && entry.contactEmail !== null) {
+    if (typeof entry.contactEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.contactEmail.trim())) {
+      throw new Error(`Brand "${brandId}" contactEmail must be a valid email when set`);
+    }
+  }
+
   const businessModule = assertNonEmptyString(
     entry.businessModule,
     `Brand "${brandId}" businessModule`,
@@ -466,6 +472,9 @@ function serializeBrand(brandId, entry) {
     },
     approvedAt: entry.approvedAt ?? null,
     notes: typeof entry.notes === 'string' ? entry.notes : null,
+    contactEmail: typeof entry.contactEmail === 'string' && entry.contactEmail.trim()
+      ? entry.contactEmail.trim()
+      : null,
   };
 }
 
@@ -517,6 +526,77 @@ function upsertActiveBrand(brandId, entry) {
   return serializeBrand(normalizedBrandId, entry);
 }
 
+/**
+ * Removes a brand entry from brand-registry.json (tenant offboarding).
+ * @param {string} brandId
+ * @param {{ dryRun?: boolean }} [options]
+ */
+/**
+ * Updates only the operational status of a brand in brand-registry.json.
+ * @param {string} brandId
+ * @param {'active' | 'suspended' | 'pending'} status
+ */
+function setBrandOperationalStatus(brandId, status) {
+  const normalizedBrandId = normalizeBrandId(brandId);
+  if (!BRAND_STATUSES.includes(status)) {
+    throw new Error(`status must be one of: ${BRAND_STATUSES.join(', ')}`);
+  }
+
+  const document = loadBrandRegistryFile();
+  const entry = document.brands?.[normalizedBrandId];
+  if (!entry) {
+    const error = new Error(`Brand "${normalizedBrandId}" is not in the registry`);
+    error.code = 'not_found';
+    throw error;
+  }
+
+  const nextEntry = { ...entry, status };
+  validateBrandEntry(normalizedBrandId, nextEntry);
+
+  const nextDocument = {
+    version: document.version ?? 1,
+    brands: {
+      ...document.brands,
+      [normalizedBrandId]: nextEntry,
+    },
+  };
+
+  validateBrandRegistryDocument(nextDocument);
+  writeJsonAtomically(BRAND_REGISTRY_PATH, nextDocument);
+  invalidateBrandRegistryCache();
+
+  return serializeBrand(normalizedBrandId, nextEntry);
+}
+
+function removeBrandFromRegistry(brandId, options = {}) {
+  const normalizedBrandId = normalizeBrandId(brandId);
+  const document = loadBrandRegistryFile();
+  const brands = document.brands ?? {};
+  const hadEntry = Object.prototype.hasOwnProperty.call(brands, normalizedBrandId);
+
+  if (!hadEntry) {
+    return { removed: false, brandId: normalizedBrandId };
+  }
+
+  if (options.dryRun) {
+    return { removed: true, brandId: normalizedBrandId };
+  }
+
+  const nextBrands = { ...brands };
+  delete nextBrands[normalizedBrandId];
+
+  const nextDocument = {
+    version: document.version ?? 1,
+    brands: nextBrands,
+  };
+
+  validateBrandRegistryDocument(nextDocument);
+  writeJsonAtomically(BRAND_REGISTRY_PATH, nextDocument);
+  invalidateBrandRegistryCache();
+
+  return { removed: true, brandId: normalizedBrandId };
+}
+
 module.exports = {
   BRAND_REGISTRY_PATH,
   BRAND_STATUSES,
@@ -533,5 +613,7 @@ module.exports = {
   listBrands,
   listActiveBrands,
   upsertActiveBrand,
+  removeBrandFromRegistry,
+  setBrandOperationalStatus,
   writeJsonAtomically,
 };

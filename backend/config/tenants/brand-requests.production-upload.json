@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "requests": [
+    {
+      "id": "req_20261230061941_364741",
+      "status": "pending",
+      "brandId": "venkatesh-traders-v2",
+      "brandName": "Venkatesh Traders",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [],
+        "email": []
+      },
+      "submittedAt": "2026-12-30T06:19:41.821Z",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "shivaprasad",
+        "email": "pakashivaprasad2004@gmail.com",
+        "team": "Venkatesh Traders",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": null,
+      "notes": null
+    },
+    {
+      "id": "req_20261230061616_d2c24d",
+      "status": "pending",
+      "brandId": "venky-traders-dev",
+      "brandName": "Venkatesh Traders",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [],
+        "email": [
+          "NOTIFY_USER"
+        ]
+      },
+      "submittedAt": "2026-12-30T06:16:16.516Z",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "shivaprasad",
+        "email": "pakashivaprasad2004@gmail.com",
+        "team": "Venkatesh-Traders-dev",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": null,
+      "notes": null
+    },
+    {
+      "id": "req_20261230060938_2949b1",
+      "status": "rejected",
+      "brandId": "venkatesh-traders-26",
+      "brandName": "Venkatesh Traders",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [],
+        "email": [
+          "NOTIFY_USER"
+        ]
+      },
+      "submittedAt": "2026-12-30T06:09:38.237Z",
+      "approvedAt": null,
+      "rejectedAt": "2026-12-30T06:11:52.797Z",
+      "rejectionReason": "try with other naming convention",
+      "submittedBy": {
+        "name": "shivaprasad",
+        "email": "pakashivaprasad2004@gmail.com",
+        "team": "Venkatesh Traders",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20261229065956_2fe7af",
+      "status": "approved",
+      "brandId": "iam",
+      "brandName": "iam",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [],
+        "notify": [],
+        "email": [
+          "NOTIFY_USER"
+        ]
+      },
+      "submittedAt": "2026-12-29T06:59:56.517Z",
+      "approvedAt": "2026-12-29T07:01:52.944Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Prabhu T P",
+        "email": "prabhutp2@gmail.com",
+        "team": "IAM",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260913065538_ace4e8",
+      "status": "approved",
+      "brandId": "demo1",
+      "brandName": "demo1",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [],
+        "notify": [],
+        "email": [
+          "NOTIFY_USER"
+        ]
+      },
+      "submittedAt": "2026-09-13T06:55:38.413Z",
+      "approvedAt": "2026-09-13T06:55:51.529Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Arun",
+        "email": "arunpn866@gmail.com",
+        "team": "Demo1",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260913063218_158ee4",
+      "status": "approved",
+      "brandId": "demo",
+      "brandName": "demo",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [],
+        "notify": [],
+        "email": [
+          "NOTIFY_USER"
+        ]
+      },
+      "submittedAt": "2026-09-13T06:32:18.764Z",
+      "approvedAt": "2026-09-13T06:43:41.557Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Arun",
+        "email": "arunpn866@gmail.com",
+        "team": "Demo business",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260823062535_f56d72",
+      "status": "pending",
+      "brandId": "test",
+      "brandName": "Test",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [
+          "ORDER_PLACED",
+          "ORDER_DELIVERED",
+          "OUT_FOR_DELIVERY"
+        ],
+        "email": []
+      },
+      "submittedAt": "2026-08-23T06:25:35.247Z",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Arun P N",
+        "email": "arunpn1999@gmail.com",
+        "team": "testing",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": null,
+      "notes": null
+    },
+    {
+      "id": "req_20260823061011_7e470f",
+      "status": "approved",
+      "brandId": "elva-e2e-apr1",
+      "brandName": "ELVA E2E Appr Test",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [],
+        "email": []
+      },
+      "submittedAt": "2026-08-23T06:10:11.289Z",
+      "approvedAt": "2026-08-23T06:10:15.323Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "ELVA Notify Approval E2E",
+        "email": "arunpn866@gmail.com",
+        "team": "ELVA Notify Approval E2E Test",
+        "notes": "Automated approval-chain validation — safe to approve"
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "e2e-validation-ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260617154803_b86980",
+      "status": "approved",
+      "brandId": "elva-sales",
+      "brandName": "ELVA Sales",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [
+          "ORDER_PLACED",
+          "ORDER_DELIVERED",
+          "OUT_FOR_DELIVERY"
+        ],
+        "email": []
+      },
+      "submittedAt": "2026-06-17T15:48:03.898Z",
+      "approvedAt": "2026-06-17T15:49:24.851Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Arun P N",
+        "email": "arunpn866@gmail.com",
+        "team": "ELVA Sales",
+        "notes": "Required for ELVA Sales"
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260617152229_a615f4",
+      "status": "approved",
+      "brandId": "puma",
+      "brandName": "PUMA",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [
+          "ORDER_PLACED",
+          "ORDER_DELIVERED",
+          "OUT_FOR_DELIVERY"
+        ],
+        "email": []
+      },
+      "submittedAt": "2026-06-17T15:22:29.371Z",
+      "approvedAt": "2026-06-17T15:24:57.443Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Arun P N",
+        "email": "arunpn866@gmail.com",
+        "team": "PUMA Dev Team",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260617143945_c95470",
+      "status": "approved",
+      "brandId": "smoketestmqi6gezu",
+      "brandName": "Smoke Test",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [
+          "ORDER_PLACED"
+        ],
+        "email": []
+      },
+      "submittedAt": "2026-06-17T14:39:45.720Z",
+      "approvedAt": "2026-06-17T15:13:52.104Z",
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "submittedBy": {
+        "name": "Test Dev",
+        "email": "dev@test.com",
+        "team": "QA",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    },
+    {
+      "id": "req_20260617145554_e76507",
+      "status": "rejected",
+      "brandId": "rawtest1",
+      "brandName": "Raw Test",
+      "businessModule": "apnakart",
+      "templates": {
+        "otp": [
+          "LOGIN_OTP"
+        ],
+        "notify": [
+          "ORDER_PLACED"
+        ],
+        "email": []
+      },
+      "submittedAt": "2026-06-17T14:55:54.680Z",
+      "approvedAt": null,
+      "rejectedAt": "2026-06-17T15:13:46.751Z",
+      "rejectionReason": "reject",
+      "submittedBy": {
+        "name": "Test",
+        "email": "test@example.com",
+        "team": "QA",
+        "notes": null
+      },
+      "otpPolicy": {
+        "templateKey": "LOGIN_OTP",
+        "dltEnabled": true,
+        "legacyRouteEnabled": false
+      },
+      "reviewedBy": "ops",
+      "notes": null
+    }
+  ]
+}

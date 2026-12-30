@@ -131,6 +131,45 @@ async function resolveBrandFromNotifyBody(body) {
  * @param {string} brandId
  * @param {object} entry
  */
+async function setBrandOperationalStatus(brandId, status) {
+  const normalizedBrandId = typeof brandId === 'string' ? brandId.trim().toLowerCase() : '';
+  if (!normalizedBrandId) {
+    throw new Error('brandId is required');
+  }
+
+  let mongoBrand = null;
+  if (shouldWriteMongo()) {
+    const existing = await brandRepo.findByBrandId(normalizedBrandId);
+    if (existing) {
+      mongoBrand = await brandRepo.upsertBrand({
+        ...existing,
+        brandId: normalizedBrandId,
+        brandName: existing.brandName,
+        status,
+        businessModuleId: existing.businessModuleId,
+        otpPolicy: existing.otpPolicy,
+        templates: {
+          otp: (existing.templateGrants?.otp ?? []).map((g) => g.templateKey),
+          notify: (existing.templateGrants?.notify ?? []).map((g) => g.templateKey),
+        },
+        approvedAt: existing.approvedAt,
+        approvedFromRequestId: existing.approvedFromRequestId,
+        notes: existing.notes,
+      });
+    }
+  }
+
+  if (shouldWriteJson()) {
+    jsonBrandRegistry.setBrandOperationalStatus(normalizedBrandId, status);
+  } else if (!mongoBrand) {
+    const error = new Error(`Brand "${normalizedBrandId}" is not in the registry`);
+    error.code = 'not_found';
+    throw error;
+  }
+
+  return mongoBrand ?? jsonBrandRegistry.getBrand(normalizedBrandId);
+}
+
 async function upsertActiveBrand(brandId, entry) {
   let mongoBrand = null;
 
@@ -181,6 +220,7 @@ module.exports = {
   getActiveBrandByName,
   resolveBrandFromNotifyBody,
   upsertActiveBrand,
+  setBrandOperationalStatus,
   listBrands,
   shouldReadMongo,
   shouldWriteMongo,

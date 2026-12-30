@@ -4,8 +4,8 @@
 |---|---|
 | **Purpose** | Step-by-step workflow for adding a new business to ELVA Notify without code changes. |
 | **Intended Audience** | Platform engineers, business operators, onboarding approvers. |
-| **Last Updated** | 2026-06-05 |
-| **Related Documents** | [Configuration Reference](./configuration-reference.md) · [Validation Rules](./validation-rules.md) · [Business Onboarding Runbook](../runbooks/business-onboarding.md) |
+| **Last Updated** | 2026-12-30 |
+| **Related Documents** | [Configuration Reference](./configuration-reference.md) · [Validation Rules](./validation-rules.md) · [Business Onboarding Runbook](../runbooks/business-onboarding.md) · [Integrator portal & brand admin](../runbooks/integrator-portal-and-brand-admin.md) |
 
 ---
 

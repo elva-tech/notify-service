@@ -362,7 +362,7 @@ Applied only to **`POST /otp/send`** and **`POST /otp/resend`** (after API key c
 | [/platform/otp](http://localhost:3000/platform/otp) | Rollout dashboard, config health, retirement gate |
 | `npm run otp:health` | Generate `backend/.generated/otp-health-snapshot.json` |
 | `docs/architecture/otp-dlt-observability.md` | SLIs, log taxonomy, aggregation guide |
-| `docs/runbooks/` | Outage, rollback, rollout, log triage, retirement readiness |
+| `docs/runbooks/` | Outage, rollback, rollout, log triage, retirement readiness, [production deploy](docs/runbooks/production-deploy-checklist.md), [integrator portal & brand admin](docs/runbooks/integrator-portal-and-brand-admin.md) |
 
 Key log events: `otp_delivery_completed`, `otp_verify_outcome`, `otp_config_health`, `otp_dlt_fallback`.
 

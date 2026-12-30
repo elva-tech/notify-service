@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { OnboardForm } from '@/components/onboard/onboard-form';
 
 export const metadata = {
@@ -16,6 +17,13 @@ export default function OnboardPage() {
           After approval, you will receive <code className="rounded bg-muted px-1">appId</code> and{' '}
           <code className="rounded bg-muted px-1">apiKey</code> by email for your approved templates, along with your{' '}
           <code className="rounded bg-muted px-1">brandId</code>.
+        </p>
+        <p className="mt-3 text-sm">
+          Already onboarded?{' '}
+          <Link href="/onboard/portal" className="font-medium text-primary hover:underline">
+            Sign in to the integrator portal
+          </Link>{' '}
+          to view past requests or request SMS/email template changes.
         </p>
       </header>
 

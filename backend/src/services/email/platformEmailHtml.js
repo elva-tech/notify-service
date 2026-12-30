@@ -43,6 +43,17 @@ ${innerHtml}
 </html>`;
 }
 
+/**
+ * @param {string} innerHtml
+ * @param {{ title?: string }} [options]
+ */
+function wrapPlatformHtmlEmail(innerHtml, options = {}) {
+  const titleBlock = options.title
+    ? `<h2 style="margin:0 0 16px;font-size:20px;">${escapeHtml(options.title)}</h2>`
+    : '';
+  return emailShell(`${titleBlock}${innerHtml}`);
+}
+
 /** Relative portal paths used in transactional email links (audit list). */
 const PLATFORM_EMAIL_PATHS = {
   docsAuthentication: '/docs/api/authentication',
@@ -65,5 +76,6 @@ module.exports = {
   escapeHtml,
   emailLink,
   emailShell,
+  wrapPlatformHtmlEmail,
   PLATFORM_EMAIL_PATHS,
 };

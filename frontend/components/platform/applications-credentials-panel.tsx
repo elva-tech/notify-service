@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import {
   fetchAdminApplications,
   getOpsAdminToken,
+  importLegacyBrandToMongo,
   renewCredentialByAppId,
   type AdminApplicationSummary,
   type AdminApplicationsByBrand,
@@ -35,6 +36,7 @@ export function ApplicationsCredentialsPanel({
   const [renewing, setRenewing] = useState(false);
   const [renewResult, setRenewResult] = useState<string | null>(null);
   const [reviewedBy, setReviewedBy] = useState('');
+  const [importingBrandId, setImportingBrandId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const token = getOpsAdminToken();
@@ -60,6 +62,24 @@ export function ApplicationsCredentialsPanel({
   useEffect(() => {
     load();
   }, [load]);
+
+  async function handleImportLegacy(brandId: string) {
+    const token = getOpsAdminToken();
+    if (!token) return;
+    setImportingBrandId(brandId);
+    setRenewResult(null);
+    try {
+      const result = await importLegacyBrandToMongo(token, brandId, {
+        actor: reviewedBy.trim() || undefined,
+      });
+      setRenewResult(result.message);
+      await load();
+    } catch (err) {
+      setRenewResult(err instanceof Error ? err.message : 'Import failed');
+    } finally {
+      setImportingBrandId(null);
+    }
+  }
 
   async function confirmRenew() {
     if (!renewTarget || renewing) return;
@@ -142,6 +162,8 @@ export function ApplicationsCredentialsPanel({
             <BrandApplicationsCard
               key={brand.brandId}
               brand={brand}
+              importing={importingBrandId === brand.brandId}
+              onImportLegacy={() => handleImportLegacy(brand.brandId)}
               onRenew={(application, credential) => {
                 setRenewResult(null);
                 setRenewTarget({
@@ -211,9 +233,13 @@ export function ApplicationsCredentialsPanel({
 function BrandApplicationsCard({
   brand,
   onRenew,
+  onImportLegacy,
+  importing,
 }: {
   brand: AdminApplicationsByBrand;
   onRenew: (application: AdminApplicationSummary, credential: AdminCredentialSummary) => void;
+  onImportLegacy: () => void;
+  importing: boolean;
 }) {
   return (
     <article className="rounded-xl border bg-card p-4 shadow-sm">
@@ -261,16 +287,29 @@ function BrandApplicationsCard({
                           : ''}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={credential.status !== 'active'}
-                      onClick={() => onRenew(application, credential)}
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Renew API Key
-                    </Button>
+                    {credential.status === 'legacy_env' || credential.canImportToMongo ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={importing}
+                        onClick={onImportLegacy}
+                      >
+                        {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        Enable renew (import to Mongo)
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={credential.status !== 'active'}
+                        onClick={() => onRenew(application, credential)}
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        Renew API Key
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
