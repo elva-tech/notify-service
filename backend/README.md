@@ -22,6 +22,23 @@ cp .env.example .env
 | `npm run migrate:mongodb:dry-run` | Preview migration without writing |
 | `npm run migrate:mongodb:verify` | Compare JSON sources vs MongoDB |
 | `npm run db:indexes` | Ensure MongoDB indexes |
+| `node scripts/delete-tenant.cjs <brandId>` | Remove tenant from JSON + Mongo (destructive) |
+| `node scripts/purge-brands-by-pattern.cjs <term>` | Purge brands matching id/name pattern |
+
+## Integrator portal & brand lifecycle
+
+Docs: [integrator portal & brand admin](../docs/runbooks/integrator-portal-and-brand-admin.md) · [production deploy checklist](../docs/runbooks/production-deploy-checklist.md)
+
+| Area | Frontend | Backend |
+|------|----------|---------|
+| Integrator sign-in | `/onboard/portal` | `POST /integrations/portal/send-code`, `verify-code`; session header `X-Portal-Session` |
+| Ops approvals | `/platform/approvals` | `GET/POST /integrations/admin/*` (token required) |
+| Suspend brand | Approvals UI | `POST /integrations/admin/brands/:brandId/status` |
+| Renew API key | Approvals / applications panel | `POST /integrations/admin/credentials/:appId/renew` |
+| Legacy → Mongo | **Enable renew (import)** | `POST /integrations/admin/brands/:brandId/import-legacy` |
+| Delete tenant | **Delete brand completely** | `POST /integrations/admin/brands/:brandId/purge` or `/ops/tenants/:brandId/purge` |
+
+Registry brands may include optional **`contactEmail`** for renew and portal display. Portal `send-code` / `verify-code` are rate-limited (5/min/IP). CORS allows `X-Portal-Session`. With `NODE_ENV=production`, **`trust proxy`** defaults on for correct IP behind load balancers (`TRUST_PROXY` overrides).
 
 ## Phase 3 — Email provider architecture (complete)
 
@@ -260,6 +277,10 @@ Copy `backend/.env.example` to `backend/.env`. Do not use a shared root `.env`.
 | `CREDENTIAL_SOURCE` | API credential validation source (default `env`) |
 | `API_SECRET_PEPPER` | Pepper for API secret hashing (migration / Phase 2) |
 | `RECIPIENT_HASH_PEPPER` | Pepper for recipient audit hashes |
+| `OPS_ADMIN_TOKEN` | Ops + integrations admin routes |
+| `PLATFORM_PUBLIC_URL` | Links in transactional email (defaults to notify.elvatech.in in production) |
+| `CREDENTIAL_RENEWAL_ADMIN_EMAIL` | Ops notify on credential renew (no plaintext keys) |
+| `TRUST_PROXY` | `1` / `true` behind reverse proxy (default on in production) |
 
 ## API
 

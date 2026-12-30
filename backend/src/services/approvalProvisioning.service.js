@@ -306,8 +306,34 @@ async function provisionApprovedAccess(requestDoc, options = {}) {
   }
 }
 
+/**
+ * Updates Mongo credential scopes after a template amendment is approved.
+ * @param {string} brandId
+ * @param {object} requestLike
+ */
+async function syncCredentialScopesForBrand(brandId, requestLike) {
+  if (!isMongoConfigured()) {
+    return { updated: 0 };
+  }
+
+  const scopes = buildScopesFromRequest(requestLike);
+  const creds = await apiCredentialRepo.listCredentials({ brandId });
+  let updated = 0;
+
+  for (const cred of creds) {
+    if (cred.status === 'revoked' || cred.legacyEnvCredential) {
+      continue;
+    }
+    await apiCredentialRepo.updateCredential(cred.credentialId, { scopes });
+    updated += 1;
+  }
+
+  return { updated, scopes };
+}
+
 module.exports = {
   buildScopesFromRequest,
   provisionApprovedAccess,
   findExistingProvisioning,
+  syncCredentialScopesForBrand,
 };

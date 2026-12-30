@@ -237,6 +237,13 @@ async function renewCredentialByAppId(appId, meta = {}) {
     const accessRequest = await accessRequestRepo.findByRequestId(updated.accessRequestId);
     requester = accessRequest?.requester ?? null;
   }
+  if (!requester?.email) {
+    const { getRegistryBrandWithContact, buildRequesterFromBrand } = require('./brandContact.service');
+    const brandContact = getRegistryBrandWithContact(updated.brandId);
+    if (brandContact) {
+      requester = buildRequesterFromBrand(brandContact);
+    }
+  }
 
   let brandName = application.name ?? updated.brandId;
   try {
@@ -310,6 +317,9 @@ async function renewCredentialByAppId(appId, meta = {}) {
 async function listApplicationsWithCredentials(filter = {}) {
   requireMongo();
 
+  const { getLegacyEnvCredentialView } = require('./legacyBrandProvision.service');
+  const brandStore = require('./brandStore.service');
+
   const [applications, credentials] = await Promise.all([
     applicationRepo.listApplications(filter),
     apiCredentialRepo.listCredentials(filter),
@@ -347,8 +357,47 @@ async function listApplicationsWithCredentials(filter = {}) {
     byBrand.get(row.brandId).applications.push(row);
   }
 
+  const brands = [...byBrand.values()];
+
+  if (filter.brandId) {
+    const brandId = filter.brandId.trim();
+    const hasMongo = rows.some((row) => row.brandId === brandId);
+    if (!hasMongo) {
+      const legacy = getLegacyEnvCredentialView(brandId);
+      const brandMeta = await brandStore.getBrand(brandId);
+      if (legacy) {
+        brands.push({
+          brandId,
+          applications: [{
+            applicationId: `legacy-env-${brandId}`,
+            brandId,
+            name: `${brandMeta?.brandName ?? brandId} (legacy env)`,
+            description: 'Credential lives in APP_CREDENTIALS_JSON until imported to Mongo',
+            environment: 'production',
+            status: 'active',
+            accessRequestId: null,
+            createdAt: null,
+            credentials: [{
+              credentialId: `legacy-env-${brandId}`,
+              appId: legacy.appId,
+              secretPrefix: legacy.secretPrefix,
+              applicationId: `legacy-env-${brandId}`,
+              brandId,
+              accessRequestId: null,
+              scopes: legacy.scopes,
+              status: 'legacy_env',
+              legacyEnvCredential: true,
+              canImportToMongo: true,
+            }],
+          }],
+        });
+        rows.push(brands[brands.length - 1].applications[0]);
+      }
+    }
+  }
+
   return {
-    brands: [...byBrand.values()],
+    brands,
     applications: rows,
   };
 }

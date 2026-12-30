@@ -115,11 +115,14 @@ async function approveRequestAdmin(req, res) {
       }
       : null;
 
-    await notifyRequesterApproved(request, issuedCredential);
+    const isAmendment = request.requestKind === 'amendment';
+    await notifyRequesterApproved(request, isAmendment ? null : issuedCredential);
 
     return res.status(200).json({
       success: true,
-      message: 'Request approved and brand activated',
+      message: isAmendment
+        ? 'Template change approved and applied'
+        : 'Request approved and brand activated',
       requestId: req.requestId,
       request,
       oneTimeCredential: oneTime,

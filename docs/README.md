@@ -4,7 +4,7 @@
 |---|---|
 | **Purpose** | Entry point for the ELVA Notify Platform v2 documentation. Describes what the platform is, what it can do today, and how to navigate the core documentation set. |
 | **Intended Audience** | New developers, future maintainers, DevOps engineers, ELVA team members, and future business integrators. |
-| **Last Updated** | 2026-06-05 |
+| **Last Updated** | 2026-12-30 |
 | **Related Documents** | [Architecture Overview](./architecture/overview.md) · [Request Lifecycle](./architecture/request-lifecycle.md) · [DLT Layer](./architecture/dlt-layer.md) · [Authentication](./api/authentication.md) · [OTP API](./api/otp.md) · [Notify API](./api/notify.md) · [Error Codes](./api/error-codes.md) · [ApnaKart Templates](./businesses/apnakart.md) |
 
 ---
@@ -166,6 +166,14 @@ mindmap
 |----------|-------------|
 | [ApnaKart Templates](./businesses/apnakart.md) | Template catalog, DLT IDs, integration guide |
 
+### Runbooks (ops & deploy)
+
+| Document | Description |
+|----------|-------------|
+| [Production deploy checklist](./runbooks/production-deploy-checklist.md) | AWS/EC2 release verification for API + frontend |
+| [Integrator portal & brand admin](./runbooks/integrator-portal-and-brand-admin.md) | `/onboard/portal`, renew, suspend, purge, `contactEmail` |
+| [Business onboarding runbook](./runbooks/business-onboarding.md) | Approve/reject flow and env requirements |
+
 ### Phase reports
 
 Implementation audits and migration reports live under [`docs/reports/`](./reports/). Filenames are preserved from each phase.
@@ -186,7 +194,7 @@ Implementation audits and migration reports live under [`docs/reports/`](./repor
 > **New to ELVA Notify?** Start with the [End-to-End Integration Guide](./getting-started/end-to-end-integration-guide.md) — from landing on [notify.elvatech.in](https://notify.elvatech.in) through onboarding, testing, and production API integration.
 
 1. Submit your brand and templates at [/onboard](/onboard).
-2. Track approval on the status link emailed to you.
+2. Track approval on the status link emailed to you, or sign in at [/onboard/portal](/onboard/portal) after approval.
 3. After ELVA approves, use the **`appId` and `apiKey` issued to your team** (approval email) plus your **`brandId`** on API calls.
 4. Read [Authentication](./api/authentication.md) — credentials go in the **JSON body**, not headers.
 5. For OTP flows, start with [OTP API](./api/otp.md).

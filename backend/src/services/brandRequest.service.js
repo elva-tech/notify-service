@@ -18,8 +18,12 @@ const { logSystem } = require('./logging/businessLogger.service');
 const { isMongoConfigured } = require('../db/connection');
 const accessRequestRepo = require('../repositories/accessRequest.repository');
 const brandStore = require('./brandStore.service');
+const { buildRequesterFromBrand, getRegistryBrandWithContact } = require('./brandContact.service');
 const auditService = require('./audit.service');
-const { provisionApprovedAccess } = require('./approvalProvisioning.service');
+const {
+  provisionApprovedAccess,
+  syncCredentialScopesForBrand,
+} = require('./approvalProvisioning.service');
 
 const BRAND_REQUESTS_PATH = path.join(__dirname, '../../config/tenants/brand-requests.json');
 const DEFAULT_BUSINESS_MODULE = 'apnakart';
@@ -209,6 +213,7 @@ function serializePublicRequest(entry) {
   const templates = entry.templates ?? {};
   return {
     id: entry.id,
+    requestKind: entry.requestKind === 'amendment' ? 'amendment' : 'onboarding',
     status: entry.status,
     brandId: entry.brandId,
     brandName: entry.brandName,
@@ -238,8 +243,10 @@ function serializeAdminRequest(entry) {
 
 function buildRegistryApprovedRequest(brand) {
   const approvedAt = brand.approvedAt ?? '2026-06-05T00:00:00.000Z';
+  const withContact = getRegistryBrandWithContact(brand.brandId) ?? brand;
+  const submittedBy = buildRequesterFromBrand(withContact);
   return {
-    id: `registry_${brand.brandId}`,
+    id: `req_registry_${brand.brandId}`,
     status: 'approved',
     brandId: brand.brandId,
     brandName: brand.brandName,
@@ -249,16 +256,12 @@ function buildRegistryApprovedRequest(brand) {
     approvedAt,
     rejectedAt: null,
     rejectionReason: null,
-    submittedBy: {
-      name: 'ELVA Platform',
-      email: 'platform@elvatech.in',
-      team: 'Seeded brand',
-      notes: brand.notes ?? null,
-    },
+    submittedBy,
     otpPolicy: brand.otpPolicy,
     reviewedBy: 'system',
     notes: brand.notes ?? null,
-    source: 'registry_seed',
+    source: 'request',
+    requestKind: 'onboarding',
   };
 }
 
@@ -319,6 +322,7 @@ function createBrandRequest(input) {
   const now = new Date().toISOString();
   const request = {
     id: generateRequestId(),
+    requestKind: 'onboarding',
     status: 'pending',
     submittedAt: now,
     submittedBy: { name, email, team, notes: notes || null },
@@ -381,6 +385,104 @@ function createBrandRequest(input) {
   return serializeAdminRequest(request);
 }
 
+async function createBrandAmendmentRequest(input) {
+  const name = typeof input?.name === 'string' ? input.name.trim() : '';
+  const email = typeof input?.email === 'string' ? input.email.trim() : '';
+  const team = typeof input?.team === 'string' ? input.team.trim() : '';
+  const notes = typeof input?.notes === 'string' ? input.notes.trim() : '';
+  const brandIdRaw = typeof input?.brandId === 'string' ? input.brandId.trim() : '';
+
+  if (!name) throw new Error('name is required');
+  if (!isValidEmail(email)) throw new Error('A valid email is required');
+  if (!brandIdRaw) throw new Error('brandId is required');
+
+  let brandId;
+  try {
+    brandId = normalizeBrandId(brandIdRaw);
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : 'Invalid brandId');
+  }
+
+  const brand = await brandStore.getBrand(brandId);
+  if (!brand) {
+    const error = new Error(`Brand "${brandId}" is not registered`);
+    error.code = 'brand_not_found';
+    throw error;
+  }
+
+  if (findPendingRequestForBrand(brandId)) {
+    const error = new Error(`A pending change request already exists for brand "${brandId}"`);
+    error.code = 'request_pending';
+    throw error;
+  }
+
+  const templates = validateRequestedTemplates(input?.templates);
+  if (templates.otp.length === 0 && templates.notify.length === 0 && templates.email.length === 0) {
+    throw new Error('Select at least one SMS or EMAIL template');
+  }
+
+  const now = new Date().toISOString();
+  const request = {
+    id: generateRequestId(),
+    requestKind: 'amendment',
+    status: 'pending',
+    submittedAt: now,
+    submittedBy: { name, email, team: team || brand.brandName, notes: notes || null },
+    brandId,
+    brandName: brand.brandName,
+    businessModule: brand.businessModule ?? DEFAULT_BUSINESS_MODULE,
+    templates: { otp: templates.otp, notify: templates.notify, email: templates.email },
+    otpPolicy: templates.otpPolicy,
+    approvedAt: null,
+    rejectedAt: null,
+    rejectionReason: null,
+    reviewedBy: null,
+    notes: null,
+  };
+
+  const document = loadBrandRequestsFile();
+  document.requests.unshift(request);
+  saveBrandRequestsFile(document);
+
+  logSystem('brand_amendment_submitted', 'completed', {}, {
+    requestId: request.id,
+    brandId: request.brandId,
+  });
+
+  return serializePublicRequest(request);
+}
+
+function listBrandRequestsForEmail(email) {
+  const needle = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!needle) {
+    return [];
+  }
+  const document = loadBrandRequestsFile();
+  const brandIdsWithRequests = new Set(document.requests.map((entry) => entry.brandId));
+  const fromFile = document.requests
+    .filter((entry) => (
+      typeof entry?.submittedBy?.email === 'string'
+      && entry.submittedBy.email.trim().toLowerCase() === needle
+    ))
+    .map(serializePublicRequest);
+
+  const fromRegistry = listActiveBrands()
+    .filter((brand) => !brandIdsWithRequests.has(brand.brandId))
+    .map(buildRegistryApprovedRequest)
+    .filter((entry) => (
+      typeof entry?.submittedBy?.email === 'string'
+      && entry.submittedBy.email.trim().toLowerCase() === needle
+    ))
+    .map(serializePublicRequest);
+
+  return [...fromFile, ...fromRegistry]
+    .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+}
+
+function emailHasIntegrationHistory(email) {
+  return listBrandRequestsForEmail(email).length > 0;
+}
+
 function getBrandRequest(requestId) {
   if (typeof requestId !== 'string' || !requestId.trim()) return null;
   const document = loadBrandRequestsFile();
@@ -417,6 +519,10 @@ async function approveBrandRequest(requestId, options = {}) {
     const error = new Error(`Request is already ${current.status}`);
     error.code = 'invalid_status';
     throw error;
+  }
+
+  if (current.requestKind === 'amendment') {
+    return approveBrandAmendmentRequest(requestId, options, document, index, current);
   }
 
   const brandId = current.brandId;
@@ -551,6 +657,80 @@ async function approveBrandRequest(requestId, options = {}) {
   return serialized;
 }
 
+async function approveBrandAmendmentRequest(requestId, options, document, index, current) {
+  const brandId = current.brandId;
+  const templates = options.templates ?? current.templates;
+  const validatedTemplates = validateRequestedTemplates(templates);
+
+  if (
+    validatedTemplates.otp.length === 0
+    && validatedTemplates.notify.length === 0
+    && validatedTemplates.email.length === 0
+  ) {
+    throw new Error('Amendment must include at least one template');
+  }
+
+  const otpPolicy = {
+    templateKey: options.otpPolicy?.templateKey
+      ?? current.otpPolicy?.templateKey
+      ?? validatedTemplates.otpPolicy.templateKey,
+    dltEnabled: options.otpPolicy?.dltEnabled
+      ?? current.otpPolicy?.dltEnabled
+      ?? validatedTemplates.otpPolicy.dltEnabled,
+    legacyRouteEnabled: options.otpPolicy?.legacyRouteEnabled
+      ?? current.otpPolicy?.legacyRouteEnabled
+      ?? validatedTemplates.otpPolicy.legacyRouteEnabled,
+  };
+
+  const existingBrand = await brandStore.getBrand(brandId);
+  if (!existingBrand) {
+    const error = new Error(`Brand "${brandId}" is not registered`);
+    error.code = 'not_found';
+    throw error;
+  }
+
+  const now = new Date().toISOString();
+  const registryEntry = {
+    status: existingBrand.status === 'suspended' ? 'suspended' : 'active',
+    brandName: existingBrand.brandName,
+    businessModule: existingBrand.businessModule ?? current.businessModule,
+    templates: {
+      otp: validatedTemplates.otp,
+      notify: validatedTemplates.notify,
+      email: validatedTemplates.email,
+    },
+    otpPolicy,
+    approvedAt: existingBrand.approvedAt ?? now,
+    approvedFromRequestId: existingBrand.approvedFromRequestId ?? current.id,
+    notes: `Template amendment approved from request ${current.id}`,
+  };
+
+  await brandStore.upsertActiveBrand(brandId, registryEntry);
+  await syncCredentialScopesForBrand(brandId, {
+    templates: registryEntry.templates,
+    requestedChannels: buildRequestedChannels(registryEntry.templates),
+  });
+
+  const updated = {
+    ...current,
+    status: 'approved',
+    templates: registryEntry.templates,
+    otpPolicy: registryEntry.otpPolicy,
+    approvedAt: now,
+    reviewedBy: typeof options.reviewedBy === 'string' ? options.reviewedBy.trim() || 'ops' : 'ops',
+  };
+
+  document.requests[index] = updated;
+  saveBrandRequestsFile(document);
+
+  logSystem('brand_amendment_approved', 'completed', {}, {
+    requestId: updated.id,
+    brandId: updated.brandId,
+  });
+
+  return serializeAdminRequest(updated);
+}
+
 function rejectBrandRequest(requestId, { reason, reviewedBy } = {}) {
   const rejectionReason = typeof reason === 'string' ? reason.trim() : '';
   if (!rejectionReason) throw new Error('rejection reason is required');
@@ -619,6 +799,40 @@ function rejectBrandRequest(requestId, { reason, reviewedBy } = {}) {
   return serializeAdminRequest(updated);
 }
 
+/**
+ * Removes all onboarding requests for a brand (any status) so the tenant can re-apply.
+ * @param {string} brandId
+ * @param {{ dryRun?: boolean }} [options]
+ */
+function removeBrandRequestsByBrandId(brandId, options = {}) {
+  const normalizedBrandId = normalizeBrandId(brandId);
+  const document = loadBrandRequestsFile();
+  const removedRequestIds = [];
+
+  const nextRequests = [];
+  for (const request of document.requests) {
+    const requestBrandId = typeof request?.brandId === 'string' ? normalizeBrandId(request.brandId) : '';
+    if (requestBrandId === normalizedBrandId) {
+      if (typeof request?.id === 'string' && request.id.trim()) {
+        removedRequestIds.push(request.id.trim());
+      }
+      continue;
+    }
+    nextRequests.push(request);
+  }
+
+  const removedCount = document.requests.length - nextRequests.length;
+
+  if (!options.dryRun && removedCount > 0) {
+    saveBrandRequestsFile({
+      version: document.version ?? 1,
+      requests: nextRequests,
+    });
+  }
+
+  return { brandId: normalizedBrandId, removedCount, removedRequestIds };
+}
+
 module.exports = {
   BRAND_REQUESTS_PATH,
   REQUEST_STATUSES,
@@ -628,10 +842,14 @@ module.exports = {
   validateRequestedTemplates,
   buildRequestedChannels,
   createBrandRequest,
+  createBrandAmendmentRequest,
   getBrandRequest,
   listBrandRequests,
+  listBrandRequestsForEmail,
+  emailHasIntegrationHistory,
   approveBrandRequest,
   rejectBrandRequest,
+  removeBrandRequestsByBrandId,
   serializePublicRequest,
   serializeAdminRequest,
 };

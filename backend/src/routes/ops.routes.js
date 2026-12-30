@@ -3,12 +3,16 @@ const opsController = require('../controllers/ops.controller');
 const opsNotifyController = require('../controllers/opsNotify.controller');
 const credentialLifecycleController = require('../controllers/credentialLifecycle.controller');
 const communicationReportsController = require('../controllers/communicationReports.controller');
+const tenantPurgeController = require('../controllers/tenantPurge.controller');
 const { requireOpsAdmin } = require('../middleware/requireOpsAdmin');
 
 const router = Router();
 
 router.get('/ops/logs', requireOpsAdmin, opsController.getLogs);
 router.get('/ops/businesses', requireOpsAdmin, opsController.getBusinesses);
+
+router.get('/ops/tenants/:brandId/purge-preview', requireOpsAdmin, tenantPurgeController.getTenantPurgePreview);
+router.post('/ops/tenants/:brandId/purge', requireOpsAdmin, tenantPurgeController.postTenantPurge);
 
 router.get('/ops/notify/summary', requireOpsAdmin, opsNotifyController.getSummary);
 router.get('/ops/notify/failures', requireOpsAdmin, opsNotifyController.getFailures);

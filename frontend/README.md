@@ -64,6 +64,18 @@ The playground, platform metadata fetches, and rendered doc examples all use thi
 
 Open http://localhost:3000 for the landing page, http://localhost:3000/docs for documentation, and http://localhost:3000/api-reference for the API contract explorer.
 
+### Key routes
+
+| Path | Purpose |
+|------|---------|
+| `/onboard` | Submit new brand integration request |
+| `/onboard/portal` | Integrator self-service (email OTP, amendments) |
+| `/onboard/status/[requestId]` | Public request status |
+| `/platform/approvals` | Ops: approve/reject, renew keys, suspend/delete brands |
+| `/platform/communication-reports` | Ops: daily reports & audit exports |
+
+See [integrator portal & brand admin](../docs/runbooks/integrator-portal-and-brand-admin.md) and [production deploy checklist](../docs/runbooks/production-deploy-checklist.md).
+
 ## Production build
 
 ```bash

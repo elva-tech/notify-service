@@ -12,6 +12,7 @@ import {
   type BrandRequestAdmin,
 } from '@/lib/integration-api';
 import { ApplicationsCredentialsPanel } from '@/components/platform/applications-credentials-panel';
+import { BrandAdminControls } from '@/components/platform/brand-admin-controls';
 
 type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
 
@@ -191,9 +192,9 @@ export function ApprovalsPanel() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {request.status}
-                    {request.source === 'registry_seed' ? (
-                      <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-normal normal-case text-muted-foreground">
-                        Pre-seeded
+                    {request.requestKind === 'amendment' ? (
+                      <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 font-normal normal-case text-primary">
+                        Template change
                       </span>
                     ) : null}
                   </p>
@@ -272,7 +273,9 @@ export function ApprovalsPanel() {
                       ) : (
                         <Check className="h-4 w-4" />
                       )}
-                      Approve & activate brand
+                      {request.requestKind === 'amendment'
+                        ? 'Approve template changes'
+                        : 'Approve & activate brand'}
                     </Button>
                     <Button
                       type="button"
@@ -297,6 +300,12 @@ export function ApprovalsPanel() {
                 <p className="mt-3 text-sm text-muted-foreground">
                   <span className="font-medium">Rejection:</span> {request.rejectionReason}
                 </p>
+              ) : null}
+
+              {request.status === 'approved' ? (
+                <div className="mt-4 space-y-3 border-t pt-4">
+                  <BrandAdminControls brandId={request.brandId} onPurged={loadRequests} />
+                </div>
               ) : null}
 
               {request.status === 'approved' ? (

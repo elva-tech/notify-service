@@ -20,7 +20,7 @@
 2. **Transactional SMS** — India DLT-compliant templated SMS and legacy free-text SMS via Fast2SMS.
 3. **Email notifications** — HTML and simple template emails via SendGrid.
 4. **Brand governance** — approved brand registry, template allowlists, and self-service onboarding workflow.
-5. **Operations portal** — Next.js documentation site with API reference, playground, platform dashboard, and admin approvals.
+5. **Operations portal** — Next.js documentation site with API reference, playground, platform dashboard, admin approvals, integrator portal (`/onboard/portal`), brand lifecycle (suspend/renew/purge), and communication reports.
 
 The system is **synchronous request/response**. There are no message queues, background workers, or relational databases.
 
@@ -630,11 +630,27 @@ Same request/response as send. Revokes existing OTP first via `otp.service.revok
 | `GET /integrations/catalog` | GET | None | Available templates for onboarding |
 | `POST /integrations/requests` | POST | None | Submit brand access request |
 | `GET /integrations/requests/:requestId` | GET | None | Public request status |
+| `POST /integrations/portal/send-code` | POST | None (5/min/IP) | Integrator portal email OTP |
+| `POST /integrations/portal/verify-code` | POST | None (5/min/IP) | Verify OTP → session token |
+| `GET /integrations/portal/catalog` | GET | None | Catalog for signed-in integrators |
+| `GET /integrations/portal/me/requests` | GET | `X-Portal-Session` | Requester’s requests |
+| `GET /integrations/portal/me/brands` | GET | `X-Portal-Session` | Approved brands for requester |
+| `POST /integrations/portal/amendments` | POST | `X-Portal-Session` | Template amendment request |
+| `POST /integrations/portal/logout` | POST | `X-Portal-Session` | Revoke portal session |
 | `GET /integrations/admin/session` | GET | Ops admin | Verify admin session |
 | `GET /integrations/admin/requests` | GET | Ops admin | List all requests |
 | `GET /integrations/admin/requests/:requestId` | GET | Ops admin | Request detail |
 | `POST /integrations/admin/requests/:requestId/approve` | POST | Ops admin | Approve → activate brand |
 | `POST /integrations/admin/requests/:requestId/reject` | POST | Ops admin | Reject request |
+| `GET /integrations/admin/applications` | GET | Ops admin | Applications + renew eligibility |
+| `POST /integrations/admin/credentials/:appId/renew` | POST | Ops admin | Rotate API key, email integrator |
+| `GET /integrations/admin/brands/:brandId` | GET | Ops admin | Brand admin summary |
+| `POST /integrations/admin/brands/:brandId/status` | POST | Ops admin | `active` / `suspended` |
+| `POST /integrations/admin/brands/:brandId/import-legacy` | POST | Ops admin | Env credential → Mongo |
+| `GET /integrations/admin/brands/:brandId/purge-preview` | GET | Ops admin | Preview tenant deletion |
+| `POST /integrations/admin/brands/:brandId/purge` | POST | Ops admin | Delete tenant (JSON + Mongo) |
+
+Runbooks: `docs/runbooks/integrator-portal-and-brand-admin.md`, `docs/runbooks/production-deploy-checklist.md`.
 
 ---
 
@@ -642,8 +658,10 @@ Same request/response as send. Revokes existing OTP first via `otp.service.revok
 
 | Endpoint | Method | Auth | Purpose |
 |----------|--------|------|---------|
-| `GET /ops/logs` | GET | None | In-memory log buffer |
-| `GET /ops/businesses` | GET | None | Business list for ops UI |
+| `GET /ops/logs` | GET | Ops admin | In-memory log buffer |
+| `GET /ops/businesses` | GET | Ops admin | Business list for ops UI |
+| `GET /ops/tenants/:brandId/purge-preview` | GET | Ops admin | Tenant purge preview |
+| `POST /ops/tenants/:brandId/purge` | POST | Ops admin | Tenant purge execute |
 
 **Query params for `/ops/logs`:** `?business=`, `?limit=`, `?since=`, `?format=raw|ndjson`
 

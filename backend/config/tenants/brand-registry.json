@@ -4,6 +4,7 @@
     "enandi": {
       "status": "active",
       "brandName": "eNandi",
+      "contactEmail": "arunpn866@gmail.com",
       "businessModule": "apnakart",
       "templates": {
         "otp": [
@@ -26,6 +27,7 @@
     "cms": {
       "status": "active",
       "brandName": "CMS",
+      "contactEmail": "arunpn866@gmail.com",
       "businessModule": "apnakart",
       "templates": {
         "otp": [

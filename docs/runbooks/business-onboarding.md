@@ -4,8 +4,8 @@
 |---|---|
 | **Purpose** | Operational procedure for onboarding a new business to ELVA Notify. |
 | **Intended Audience** | Platform engineers, release approvers. |
-| **Last Updated** | 2026-06-05 |
-| **Related Documents** | [Onboarding Guide](../businesses/onboarding-guide.md) · [Business Governance](../architecture/business-governance.md) |
+| **Last Updated** | 2026-12-30 |
+| **Related Documents** | [Onboarding Guide](../businesses/onboarding-guide.md) · [Integrator portal & brand admin](./integrator-portal-and-brand-admin.md) · [Production deploy checklist](./production-deploy-checklist.md) |
 
 ---
 
@@ -18,8 +18,12 @@ Developers submit brand access via the portal; ops approves in the platform UI.
 | 1 | Developer | Open `/onboard`, choose templates, submit request |
 | 2 | System | Emails requester (status link) and `ADMIN_NOTIFY_EMAIL` |
 | 3 | Ops | Open `/platform/approvals`, enter `OPS_ADMIN_TOKEN`, approve or reject |
-| 4 | System | On approve: upserts active brand in `brand-registry.json`; emails requester |
-| 5 | Developer | ELVA emails `appId`, `apiKey`, and `brandId` after approval |
+| 4 | System | On approve: upserts active brand in `brand-registry.json`; provisions Mongo credential when configured; emails requester with `appId` / `apiKey` |
+| 5 | Developer | Uses credentials in client app; may sign in at `/onboard/portal` to view history or request template amendments |
+
+### Integrator self-service
+
+After onboarding, integrators can use **[Integrator portal](./integrator-portal-and-brand-admin.md)** (`/onboard/portal`) — email OTP sign-in, request list, amendment requests (ops approve in Approvals).
 
 ### Required env
 
@@ -27,15 +31,23 @@ Developers submit brand access via the portal; ops approves in the platform UI.
 ADMIN_NOTIFY_EMAIL=ops@elvatech.in
 OPS_ADMIN_TOKEN=<secret>
 PLATFORM_PUBLIC_URL=https://notify.elvatech.in
-SENDGRID_API_KEY=<key>
-EMAIL_FROM=noreply@elvatech.in
+EMAIL_PROVIDER_ORDER=brevo,resend,sendgrid
+# At least one email provider enabled (Brevo / Resend / SendGrid)
+MONGODB_URI=<atlas-uri>
+CREDENTIAL_SOURCE=hybrid
 ```
+
+Redis is configured by DevOps for OTP and portal sessions in production.
 
 ### Verify after approval
 
 ```bash
 curl -s "$API_BASE/platform/brands" | jq '.brands[] | select(.brandId=="<brandId>")'
 ```
+
+### Legacy brands (pre-Mongo)
+
+If a brand exists only in env / registry without Mongo credentials, use Approvals → **Enable renew (import to Mongo)** before **Renew API Key**. Set `contactEmail` in `brand-registry.json` if renew mail must reach a specific inbox.
 
 ---
 
@@ -90,3 +102,5 @@ Confirm checklist shows:
 ## Rollback
 
 Remove business folder and restart backend. Remove OTP mappings referencing the business.
+
+For brand-level rollback after mistaken purge, restore `brand-registry.json` / `brand-requests.json` and Mongo from backup — see [Production deploy checklist](./production-deploy-checklist.md).
